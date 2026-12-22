@@ -1,6 +1,5 @@
 {
   "digest_min_score": 45,
-  "store_min_score": 15,
   "max_digest_items": 25,
 
   "profile_text": "devops engineer cloud infrastructure platform engineering site reliability sre devsecops aws terraform kubernetes helm docker github actions ci/cd pipelines infrastructure as code ansible prometheus grafana observability monitoring linux bash python automation iam least privilege oidc security trivy checkov lambda dynamodb vpc cloudwatch gitops containers deployment reliability incident on-call",

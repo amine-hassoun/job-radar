@@ -14,35 +14,29 @@ DDB = boto3.resource("dynamodb", config=Config(retries={"max_attempts": 10, "mod
 TABLE = DDB.Table(os.environ["TABLE_NAME"])
 
 TTL_SECONDS = 30 * 24 * 3600
-DESCRIPTION_MAX = 4000  # keeps item size (and WCU per write) small
+DESCRIPTION_MAX = 12000  # full text: it is what the cover letter is written from
 PENDING = "PENDING"  # value of the sparse-index key: present only while a job awaits the digest
-# captured-index partition per source (the index is sparse: only items with captured_pk appear in it).
-# LinkedIn items stay until I delete them; RemoteOK items are listed for the popup's RemoteOK tab.
-SOURCE_PARTITIONS = {"linkedin-extension": "CAPTURED", "remoteok": "REMOTEOK"}
-CAPTURED = SOURCE_PARTITIONS["linkedin-extension"]
-TOMBSTONE_TTL_SECONDS = 60 * 24 * 3600  # applied RemoteOK jobs keep a tiny marker so the daily fetch can't re-add them
+CAPTURED = "CAPTURED"  # captured-index partition: every captured job, listed until I delete it
 
 
-def build_item(*, source, ext_id, title, company, location, description, url, similarity,
-               remote_hint=False, description_max=DESCRIPTION_MAX):
-    result = scoring.score_job(title, description, location, similarity, remote_hint)
+def build_item(*, source, ext_id, title, company, location, description, url, similarity):
+    result = scoring.score_job(title, description, location, similarity)
     item = {
         "job_id": f"{source}#{ext_id}",
         "source": source,
         "title": title,
         "company": company,
-        "description": description[:description_max],
+        "description": description[:DESCRIPTION_MAX],
         "url": url,
         "score": result["score"],
         "matched": result["matched"],
         "flags": result["flags"],
         "ingested_at": datetime.now(timezone.utc).isoformat(),
         "expires_at": int(time.time()) + TTL_SECONDS,
+        "captured_pk": CAPTURED,
     }
     if location:
         item["location"] = location
-    if source in SOURCE_PARTITIONS:
-        item["captured_pk"] = SOURCE_PARTITIONS[source]
     if result["score"] >= scoring.PROFILE["digest_min_score"]:
         item["digest_pk"] = PENDING
     return item

@@ -19,7 +19,7 @@ case "$args" in
   *"ssm put-parameter"*) v="${args##*--value }"; echo "${v%% *}" > "$S/secret" ;;
   *"lambda invoke"*)
     out="${@: -1}"
-    case "$args" in *job-radar-digest*) echo '{"sent": 7}' > "$out" ;; *) echo '{"fetched": 97, "stored": 58, "errors": []}' > "$out" ;; esac ;;
+    echo '{}' > "$out" ;;
   *"sns list-subscriptions-by-topic"*)
     n=$(( $(cat "$S/polls" 2>/dev/null || echo 0) + 1 )); echo $n > "$S/polls"
     if [ "$n" -gt "${QS_CONFIRM_AFTER:-1}" ]; then echo arn:aws:sns:us-east-1:123456789012:job-radar:abc; else echo PendingConfirmation; fi ;;
@@ -78,8 +78,8 @@ def test_fresh_install_end_to_end(repo):
     assert "lambda-url.us-east-1.on.aws" in manifest and "eu-west-3" not in manifest
     log = "\n".join(calls(repo))
     assert log.count("ssm put-parameter") == 1 and "terraform -chdir=infra apply -auto-approve" in log
-    assert log.index("job-radar-fetch") < log.index("sns list-subscriptions") < log.index("job-radar-digest")
-    assert "Load unpacked" in r.stdout and '"sent": 7' in r.stdout
+    assert "lambda invoke" not in log
+    assert "Load unpacked" in r.stdout and "Confirmed." in r.stdout
 
 
 def test_rerun_keeps_the_secret(repo):
@@ -94,7 +94,6 @@ def test_rerun_keeps_the_secret(repo):
 def test_unconfirmed_email_prints_the_follow_up_command(repo):
     r = run(repo, "me@example.com", "--yes", QS_CONFIRM_AFTER="999")
     assert r.returncode == 0 and "Not confirmed yet" in r.stdout
-    assert not any("lambda invoke" in c and "job-radar-digest" in c for c in calls(repo))
 
 
 def test_no_credentials(repo):

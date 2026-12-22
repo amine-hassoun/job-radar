@@ -137,9 +137,9 @@ def test_check_catches_what_would_break_the_lambdas():
 def test_check_warns_about_weak_profiles():
     good = load(tailor.DEFAULT_PROFILE)
     warnings = tailor.check_profile({**good, "skills": [{"name": "x", "pattern": r"\bx\b", "weight": 3}],
-                                     "profile_text": "short", "store_min_score": 60})[1]
+                                     "profile_text": "short", "digest_min_score": 101})[1]
     text = " ".join(warnings)
-    assert "cannot reach the 40-point cap" in text and "profile_text is very short" in text and "store_min_score" in text
+    assert "cannot reach the 40-point cap" in text and "profile_text is very short" in text and "digest_min_score" in text
 
 
 def test_init_refuses_to_overwrite_without_force(tmp_path):

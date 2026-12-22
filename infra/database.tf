@@ -41,7 +41,7 @@ resource "aws_dynamodb_table" "jobs" {
     write_capacity     = 1
   }
 
-  # Second sparse index: only jobs captured from LinkedIn (captured_pk = "CAPTURED"), sorted by score.
+  # Second sparse index: captured jobs (captured_pk = "CAPTURED"), sorted by score.
   # Powers the extension's list / "Captured" button state; the item disappears from it when deleted.
   # Small projection on purpose: descriptions are fetched on demand with BatchGetItem.
   global_secondary_index {

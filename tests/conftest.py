@@ -59,7 +59,7 @@ def aws():
         topic = boto3.client("sns").create_topic(Name="job-radar")["TopicArn"]
         os.environ["TOPIC_ARN"] = topic
         mods = {}
-        for name in ("scoring", "store", "ingest", "fetch", "digest"):
+        for name in ("scoring", "store", "ingest", "digest"):
             mod = importlib.import_module(name)
             mods[name] = importlib.reload(mod)
         yield type("Env", (), mods)
