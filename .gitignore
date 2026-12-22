@@ -9,3 +9,4 @@ extension/config.js
 __pycache__/
 *.pyc
 .pytest_cache/
+*tfplan*
