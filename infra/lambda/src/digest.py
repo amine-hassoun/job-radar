@@ -23,7 +23,6 @@ def format_digest(items):
         lines.append(f"      {', '.join(it.get('matched', [])[:6])}")
         lines.append(f"      {it['url']}")
         lines.append("")
-    lines.append("RemoteOK listings link back to their original pages.")
     return "\n".join(lines)
 
 

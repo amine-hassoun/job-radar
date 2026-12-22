@@ -53,7 +53,7 @@ if [ "${R:-99}" -le 25 ] && [ "${W:-99}" -le 25 ]; then ok "Always Free pool: $R
 else bad "DynamoDB pool over the Always Free limit" "$R RCU / $W WCU"; fi
 
 section "3. Lambda functions"
-for f in ingest fetch digest; do
+for f in ingest digest; do
   got=$(aws lambda get-function-configuration --function-name "job-radar-$f" \
         --query '[Runtime,Handler,VpcConfig.VpcId||`none`]' --output text 2>&1)
   check "$f: python3.13, $f.handler, not in a VPC" "$(printf 'python3.13\t%s.handler\tnone' "$f")" "$got"
@@ -65,9 +65,8 @@ if [[ "$SUB" == arn:aws:sns:* ]]; then ok "email subscription confirmed"
 else bad "email subscription" "$SUB (click the confirmation link in your inbox)"; fi
 
 section "5. Schedules and alarms"
-check "fetch rule ENABLED" ENABLED "$(aws events describe-rule --name job-radar-fetch-daily --query State --output text)"
 check "digest rule ENABLED" ENABLED "$(aws events describe-rule --name job-radar-digest-daily --query State --output text)"
-for a in ingest fetch digest; do
+for a in ingest digest; do
   st=$(aws cloudwatch describe-alarms --alarm-names "job-radar-$a-errors" --query 'MetricAlarms[0].StateValue' --output text)
   if [ "$st" = OK ] || [ "$st" = INSUFFICIENT_DATA ]; then ok "alarm $a-errors is $st"; else bad "alarm $a-errors" "$st"; fi
 done
@@ -95,34 +94,13 @@ api() { curl -s -X POST "$URL" -H 'Content-Type: application/json' -H "x-job-rad
 sleep 5   # GSI propagation is eventually consistent
 check "list with a wrong key -> 401" 401 "$(code -X POST "$URL" -H 'x-job-radar-key: wrong' -d '{"action":"list"}')"
 check "unknown action -> 400" 400 "$(code -X POST "$URL" -H "x-job-radar-key: $KEY" -d '{"action":"nope"}')"
-LIST=$(api '{"action":"list","only_fits":true}')
-echo "$LIST" | grep -q '"jobId": "9999999992"' && ok "list(only_fits) includes the relevant test job" || bad "list(only_fits) missing the relevant test job"
-echo "$LIST" | grep -q '"jobId": "9999999991"' && bad "list(only_fits) wrongly includes the irrelevant test job" || ok "list(only_fits) excludes the irrelevant test job"
-api '{"action":"list"}' | grep -q '"jobId": "9999999991"' && ok "list(all) includes the irrelevant test job" || bad "list(all) missing the irrelevant test job"
+LIST=$(api '{"action":"list"}')
+echo "$LIST" | grep -q '"jobId": "9999999992"' && ok "list includes the relevant test job" || bad "list missing the relevant test job"
+echo "$LIST" | grep -q '"jobId": "9999999991"' && ok "list includes the low-score test job" || bad "list missing the low-score test job"
 api '{"action":"export","job_ids":["9999999992"]}' | grep -q 'Synthetic posting' && ok "export returns the full description" || bad "export did not return the description"
-check "export of a RemoteOK-style or unknown id returns nothing" "[]" "$(api '{"action":"export","job_ids":["1234567890"]}' | jget '["jobs"]')"
+check "export of an unknown id returns nothing" "[]" "$(api '{"action":"export","job_ids":["1234567890"]}' | jget '["jobs"]')"
 
-section "7. Fetch Lambda (live RemoteOK call)"
-FE=$(aws lambda invoke --function-name job-radar-fetch --cli-read-timeout 130 /tmp/jr_fetch.json --query FunctionError --output text)
-check "fetch ran without FunctionError" None "$FE"
-check "fetch reported no source errors" "[]" "$(jget '["errors"]' </tmp/jr_fetch.json)"
-N=$(jget '["fetched"]' </tmp/jr_fetch.json); [ "${N:-0}" -gt 0 ] && ok "fetched $N jobs from RemoteOK" || bad "fetched 0 jobs"
-
-section "7b. RemoteOK tab (list / export, separate from LinkedIn)"
-sleep 5   # GSI propagation is eventually consistent
-RO=$(api '{"action":"list","source":"remoteok"}')
-RN=$(echo "$RO" | python3 -c 'import sys,json;print(len(json.load(sys.stdin)["jobs"]))' 2>/dev/null)
-[ "${RN:-0}" -gt 0 ] && ok "RemoteOK list returns $RN job(s)" || bad "RemoteOK list is empty" "run the fetch first, or no match scored above the store threshold"
-RID=$(echo "$RO" | python3 -c 'import sys,json;print(json.load(sys.stdin)["jobs"][0]["jobId"])' 2>/dev/null)
-if [ -n "$RID" ]; then
-  api "{\"action\":\"export\",\"source\":\"remoteok\",\"job_ids\":[\"$RID\"]}" | grep -q '"description": "' \
-    && ok "RemoteOK export returns the stored description" || bad "RemoteOK export has no description"
-  api '{"action":"list"}' | grep -q "\"jobId\": \"$RID\"" \
-    && bad "LinkedIn list wrongly contains a RemoteOK job" || ok "LinkedIn list does not contain RemoteOK jobs"
-fi
-check "unknown source -> 400" 400 "$(code -X POST "$URL" -H "x-job-radar-key: $KEY" -d '{"action":"list","source":"nope"}')"
-
-section "8. Digest end to end (sends ONE real email containing the synthetic job)"
+section "7. Digest end to end (sends ONE real email containing the synthetic job)"
 sleep 5   # GSI propagation is eventually consistent
 FE=$(aws lambda invoke --function-name job-radar-digest /tmp/jr_digest.json --query FunctionError --output text)
 check "digest ran without FunctionError" None "$FE"
@@ -133,14 +111,11 @@ PEND=$(aws dynamodb query --table-name $TABLE --index-name pending-index --key-c
        --expression-attribute-values '{":p":{"S":"PENDING"}}' --select COUNT --query Count --output text)
 check "pending index empty after digest (re-run is a no-op)" 0 "$PEND"
 
-section "9. Data"
-for s in remoteok linkedin-extension; do
-  n=$(aws dynamodb scan --table-name $TABLE --filter-expression '#s = :s' --expression-attribute-names '{"#s":"source"}' \
-      --expression-attribute-values "{\":s\":{\"S\":\"$s\"}}" --select COUNT --query Count --output text)
-  info "$s items stored: $n"
-done
+section "8. Data"
+n=$(aws dynamodb scan --table-name $TABLE --select COUNT --query Count --output text)
+info "items stored: $n"
 
-section "10. Cleanup (through the delete action, which tests it too)"
+section "9. Cleanup (through the delete action, which tests it too)"
 check "delete removes both synthetic jobs" 2 "$(api '{"action":"delete","job_ids":["9999999991","9999999992"]}' | jget '["deleted"]')"
 sleep 5
 api '{"action":"list"}' | grep -qE '"jobId": "99999999(91|92)"' && bad "deleted jobs still listed" || ok "deleted jobs no longer listed"

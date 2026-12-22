@@ -1,8 +1,7 @@
-# 3 alarms. Free tier covers 10 alarms per account (project 2 already uses 3).
+# 2 alarms. Free tier covers 10 alarms per account (project 2 already uses 3).
 locals {
   functions = {
     ingest = aws_lambda_function.ingest.function_name
-    fetch  = aws_lambda_function.fetch.function_name
     digest = aws_lambda_function.digest.function_name
   }
 }

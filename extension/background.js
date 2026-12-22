@@ -14,7 +14,7 @@ async function post(body) {
 
 // Local mirror of server state, so buttons render instantly without a request:
 //   captured: { jobId: score }   jobs stored on the server (rebuilt by sync)
-//   deleted:  { jobId: timestamp } jobs I deleted after applying (so record mode never re-captures them)
+//   deleted:  { jobId: timestamp } jobs I deleted after applying (record mode skips them for 60 days)
 async function bumpStats(result) {
   const { stats = { stored: 0, duplicates: 0, errors: 0 } } = await chrome.storage.local.get('stats');
   if (result.status === 200 && result.body.stored) stats.stored += 1;
@@ -36,8 +36,19 @@ async function sendJob(job) {
   return result;
 }
 
+// Two months after I applied, forget the job completely: the server row is already gone, this drops the local marker.
+const APPLIED_KEEP_MS = 60 * 24 * 60 * 60 * 1000;
+
+async function pruneDeleted() {
+  const { deleted = {} } = await chrome.storage.local.get('deleted');
+  const cutoff = Date.now() - APPLIED_KEEP_MS;
+  const kept = Object.fromEntries(Object.entries(deleted).filter(([, at]) => at > cutoff));
+  await chrome.storage.local.set({ deleted: kept });
+}
+
 async function sync() {
-  const result = await post({ action: 'list', source: 'linkedin-extension' });
+  await pruneDeleted(); // first, so it runs even when the server is unreachable
+  const result = await post({ action: 'list' });
   if (result.status === 200) {
     const captured = {};
     for (const job of result.body.jobs) captured[job.jobId] = job.score;
@@ -50,22 +61,19 @@ async function sync() {
 // budget, so delete in small batches. Progress is kept: if a batch fails, earlier batches stay deleted.
 const DELETE_BATCH = 25;
 
-async function deleteJobs(ids, source = 'linkedin-extension') {
+async function deleteJobs(ids) {
   let deleted = 0;
   for (let i = 0; i < ids.length; i += DELETE_BATCH) {
     const batch = ids.slice(i, i + DELETE_BATCH);
-    const result = await post({ action: 'delete', job_ids: batch, source });
+    const result = await post({ action: 'delete', job_ids: batch });
     if (result.status !== 200) return { ...result, body: { ...result.body, deleted } };
     deleted += result.body.deleted;
-    // The local mirror only tracks LinkedIn captures; RemoteOK deletions are remembered server-side (tombstone).
-    if (source === 'linkedin-extension') {
-      const { captured = {}, deleted: gone = {} } = await chrome.storage.local.get(['captured', 'deleted']);
-      for (const id of batch) {
-        delete captured[id];
-        gone[id] = Date.now();
-      }
-      await chrome.storage.local.set({ captured, deleted: gone });
+    const { captured = {}, deleted: gone = {} } = await chrome.storage.local.get(['captured', 'deleted']);
+    for (const id of batch) {
+      delete captured[id];
+      gone[id] = Date.now();
     }
+    await chrome.storage.local.set({ captured, deleted: gone });
   }
   return { status: 200, body: { deleted } };
 }
@@ -74,7 +82,7 @@ const HANDLERS = {
   JOB_RADAR_SEND: (msg) => sendJob(msg.job),
   JOB_RADAR_API: (msg) => post(msg.body), // list / export, read-only
   JOB_RADAR_SYNC: () => sync(),
-  JOB_RADAR_DELETE: (msg) => deleteJobs(msg.ids, msg.source),
+  JOB_RADAR_DELETE: (msg) => deleteJobs(msg.ids),
 };
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {

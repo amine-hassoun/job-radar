@@ -190,7 +190,7 @@ def check_profile(p):
             return True
         return False
 
-    for key in ("digest_min_score", "store_min_score", "max_digest_items"):
+    for key in ("digest_min_score", "max_digest_items"):
         need(key, int)
     for key in ("profile_text", "remote_pattern", "location_ok_pattern", "seniority_penalty_pattern"):
         need(key, str)
@@ -252,10 +252,10 @@ def check_profile(p):
     overlap = sorted(set(map(str.lower, p["title_include"])) & set(map(str.lower, p["title_exclude"])))
     if overlap:
         warnings.append(f"in both title_include and title_exclude (exclude wins): {overlap}")
-    if not 0 <= p["store_min_score"] <= p["digest_min_score"] <= 100:
-        warnings.append("expected 0 <= store_min_score <= digest_min_score <= 100")
+    if not 0 <= p["digest_min_score"] <= 100:
+        warnings.append("expected 0 <= digest_min_score <= 100")
     info.append(f"{len(p['skills'])} skills (total weight {total}, cap 40), {len(p['title_include'])} target titles, "
-                f"digest threshold {p['digest_min_score']}, store threshold {p['store_min_score']}")
+                f"digest threshold {p['digest_min_score']}")
     return errors, warnings, info
 
 
@@ -302,8 +302,7 @@ def cmd_try(args):
     if not description.strip():
         sys.exit("Give the posting text on stdin (python3 scripts/tailor.py try --title '...' < posting.txt) or with --file.")
     result, sim, profile = score_with(args.profile, args.title, args.location, description, args.remote)
-    verdict = "FIT, would be emailed" if result["score"] >= profile["digest_min_score"] else \
-        ("stored, not emailed" if result["score"] >= profile["store_min_score"] else "dropped (below the store threshold)")
+    verdict = "FIT, would be emailed" if result["score"] >= profile["digest_min_score"] else "stored, not emailed"
     print(f"Score {result['score']}/100   ({verdict}; fit threshold {profile['digest_min_score']})\n")
     notes = {
         "title": "target title (+30) or excluded title (-30)",

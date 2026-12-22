@@ -4,8 +4,7 @@
 #   ./scripts/quickstart.sh you@example.com        # add --yes to skip the confirmation prompt
 #
 # It deploys the stack to the account/region your AWS CLI points at, creates the shared secret,
-# writes extension/config.js, loads the first RemoteOK jobs, and waits for you to confirm the
-# email subscription so it can send you the first digest. Safe to re-run.
+# writes extension/config.js, and waits for you to confirm the email subscription. Safe to re-run.
 set -euo pipefail
 export AWS_PAGER=""
 cd "$(dirname "$0")/.."
@@ -45,8 +44,8 @@ echo "Account $ACCOUNT, region $REGION"
 
 cat <<MSG
 
-This will create, in account $ACCOUNT ($REGION): 3 Lambda functions, 1 DynamoDB table (provisioned,
-4 read / 6 write units), 2 EventBridge schedules, 1 SNS topic, 3 CloudWatch alarms and their IAM roles.
+This will create, in account $ACCOUNT ($REGION): 2 Lambda functions, 1 DynamoDB table (provisioned,
+4 read / 6 write units), 1 EventBridge schedule, 1 SNS topic, 2 CloudWatch alarms and their IAM roles.
 Nothing here bills by the hour, so the expected cost is \$0/month. Terraform state stays local in infra/
 (see the README to move it to S3 later).
 MSG
@@ -98,11 +97,6 @@ if ! grep -q "lambda-url.$REGION.on.aws" extension/manifest.json; then
   echo "Updated extension/manifest.json for region $REGION."
 fi
 
-say "Fetching the first jobs from RemoteOK (up to 2 minutes)"
-OUT=$(mktemp)
-aws lambda invoke --region "$REGION" --function-name job-radar-fetch --cli-read-timeout 130 "$OUT" >/dev/null
-cat "$OUT"; echo
-
 say "Confirm your email"
 echo "AWS sent a confirmation link to $EMAIL (check spam). Click it: I'll wait up to 5 minutes."
 POLL="${QS_POLL_SECONDS:-5}"; CONFIRMED=0
@@ -113,14 +107,10 @@ for _ in $(seq 1 $(( ${QS_WAIT_SECONDS:-300} / POLL ))); do
   sleep "$POLL"
 done
 if [ "$CONFIRMED" -eq 1 ]; then
-  echo "Confirmed. Sending your first digest..."
-  aws lambda invoke --region "$REGION" --function-name job-radar-digest "$OUT" >/dev/null
-  cat "$OUT"; echo
+  echo "Confirmed. The daily digest will reach you."
 else
-  echo "Not confirmed yet. Once you have clicked the link, send the first digest with:"
-  echo "  aws lambda invoke --region $REGION --function-name job-radar-digest /dev/stdout"
+  echo "Not confirmed yet. Click the link when it arrives, or the digest and alarms won't reach you."
 fi
-rm -f "$OUT"
 
 EXT_PATH="$(pwd)/extension"
 if command -v wslpath >/dev/null 2>&1; then EXT_PATH="$(wslpath -w "$EXT_PATH")"; fi
@@ -130,7 +120,7 @@ Done. Last step (30 seconds):
   1. Open chrome://extensions, turn on "Developer mode", click "Load unpacked" and choose:
        $EXT_PATH
   2. Open any LinkedIn job: a Capture button appears next to Save.
-     Click the extension icon to see your RemoteOK matches.
+     Click the extension icon to see your captured jobs.
 
 Make it yours: the scoring profile is the author's (DevOps, Europe). Tailor it to your CV in a few minutes:
   python3 scripts/tailor.py init --cv your-cv.txt --titles "your target titles" --force
