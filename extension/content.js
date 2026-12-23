@@ -1,4 +1,4 @@
-const JR_VERSION = '0.5.0';
+const JR_VERSION = '0.6.0';
 console.log(`[job-radar] content script loaded v${JR_VERSION}`, window.location.href);
 
 const SELECTORS = {

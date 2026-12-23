@@ -19,9 +19,38 @@
       .empty { padding: 12px; color: #555; }
       .danger { color: #B3261E; }
       #stats, #msg { color: #555; margin-top: 6px; }
+      #search { flex: 1; }
+      #settings { border: 1px solid #ccc; border-radius: 6px; padding: 8px; margin-bottom: 8px; }
+      #settings[hidden] { display: none; }
+      .field { display: block; margin-bottom: 8px; }
+      .field textarea, .field input { display: block; box-sizing: border-box; width: 100%; font: inherit; margin-top: 2px; }
+      .checks { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+      #preview { color: #555; font-size: 12px; }
     </style>
   </head>
   <body>
+    <div class="row">
+      <button id="search" title="Opens a LinkedIn job search built from your preferences">Search LinkedIn jobs</button>
+      <button id="gear" title="Search preferences" aria-label="Search preferences">⚙</button>
+    </div>
+    <div id="settings" hidden>
+      <label class="field">Job titles (one per line)<textarea id="titles" rows="6"></textarea></label>
+      <div class="checks">
+        <label><input type="checkbox" name="workplace" value="Remote" /> Remote</label>
+        <label><input type="checkbox" name="workplace" value="Hybrid" /> Hybrid</label>
+        <label><input type="checkbox" name="workplace" value="On-site" /> On-site</label>
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" name="levels" value="Internship" /> Internship</label>
+        <label><input type="checkbox" name="levels" value="Junior" /> Junior</label>
+        <label><input type="checkbox" name="levels" value="Mid-level" /> Mid-level</label>
+        <label><input type="checkbox" name="levels" value="Senior" /> Senior</label>
+      </div>
+      <label class="field">Location (optional)<input id="location" placeholder="France" /></label>
+      <label class="field">Posted in the past (hours)<input id="hours" type="number" min="1" /></label>
+      <label class="field">Extra words (optional)<input id="extra" placeholder="with visa sponsorship" /></label>
+      <div id="preview"></div>
+    </div>
     <label><input type="checkbox" id="record" /> Record mode (auto-capture jobs I open)</label>
     <button id="capture" class="full" style="margin-top: 8px">Capture this job now</button>
     <pre id="out"></pre>
@@ -42,5 +71,6 @@
     <div id="msg"></div>
     <div id="stats"></div>
     <script src="popup.js"></script>
+    <script src="search.js"></script>
   </body>
 </html>
