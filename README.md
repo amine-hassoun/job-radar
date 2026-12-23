@@ -70,6 +70,7 @@ Good to know:
 | **Record mode** | Optional toggle: every posting I open is captured automatically. It never navigates or scrolls for me; the only thing it clicks is the description's "… more" link, to read the full text. |
 | **Score every job (0-100)** | Title rules, weighted skills, TF-IDF similarity to my profile, remote and location bonuses, penalties for visa or seniority wording. No model, fully explainable. |
 | **Daily email digest** | The best unsent matches, best first, with the skills that matched and a link. |
+| **Search LinkedIn jobs** | Opens a LinkedIn job search in a new tab, built from my preferences (⚙): titles, workplace, level, location, age in hours. |
 | **Job list in the popup** | Every captured job, best score first. |
 | **Copy job list** | Copies the checked jobs (or all listed) with full descriptions as one ready-to-paste prompt for cover-letter writing. |
 | **Delete after applying** | Removes jobs I applied to from the database at once; the browser forgets them after 60 days. |
@@ -94,7 +95,7 @@ flowchart LR
 
 | Component | Where | Role |
 |---|---|---|
-| Chrome extension | `extension/` | Manifest V3. Content script (button, record mode), service worker (all network calls), popup (list, copy, delete). |
+| Chrome extension | `extension/` | Manifest V3. Content script (button, record mode), service worker (all network calls), popup (search link, list, copy, delete). |
 | `job-radar-ingest` | `infra/lambda/src/ingest.py` | One Function URL, shared-secret auth. Stores scored captures and serves the list / export / delete actions. |
 | `job-radar-digest` | `infra/lambda/src/digest.py` | Daily email of the best unsent matches. |
 | Scoring | `infra/lambda/src/scoring.py`, `profile.json` | The algorithm and all of its tunable data. |
@@ -204,6 +205,7 @@ job-radar/
 │   ├── content.js             Capture button, record mode, page parsing
 │   ├── background.js          Service worker: network calls, local state
 │   ├── popup.html / popup.js  List, copy, delete
+│   ├── search.js              Search preferences and LinkedIn link
 │   └── config.example.js      Copy to config.js (gitignored)
 ├── infra/                     Terraform
 │   ├── backend.tf providers.tf versions.tf variables.tf
