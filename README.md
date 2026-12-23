@@ -4,7 +4,7 @@ Save the LinkedIn jobs you look at, see the best matches first, and copy them al
 
 Pick **one** of the two options.
 
-## Option 1: on your computer (easiest, free, no account)
+## ⭐ Option 1: on your computer (recommended: easiest, free, no account)
 
 You need Google Chrome or Microsoft Edge.
 
@@ -30,9 +30,9 @@ Adds a daily email with your best new matches.
 
 | Cloud | Status |
 |---|---|
-| AWS | Ready: [setup guide](docs/aws.md) (one script, needs the AWS CLI and Terraform) |
-| Google Cloud | Not available yet |
-| Azure | Not available yet |
+| ⭐ **AWS (recommended)** | [setup guide](docs/aws.md) (one script, needs the AWS CLI and Terraform) |
+| Google Cloud | [setup guide](docs/gcp.md) (runs in your browser's Cloud Shell) |
+| Azure | Coming next |
 
 ## How it is built
 

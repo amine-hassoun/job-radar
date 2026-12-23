@@ -5,6 +5,7 @@ node_modules/
 .terraform/
 *.tfvars
 infra/build/
+gcp/build/
 extension/config.js
 __pycache__/
 *.pyc

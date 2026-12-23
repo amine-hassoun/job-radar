@@ -35,6 +35,17 @@ jobs:
           terraform init -backend=false
           terraform validate
 
+      - name: Google Cloud Terraform (guard, fmt, validate)
+        working-directory: gcp
+        run: |
+          FORBIDDEN='google_container_cluster|google_compute_instance|google_sql_database_instance|google_dataflow_job'
+          if grep -rEl "resource \"($FORBIDDEN)\"" --include="*.tf" .; then
+            echo "Forbidden resource type: this project is free-tier only."; exit 1
+          fi
+          terraform fmt -check -recursive
+          terraform init -backend=false
+          terraform validate
+
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
