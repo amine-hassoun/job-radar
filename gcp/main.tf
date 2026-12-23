@@ -53,6 +53,8 @@ data "archive_file" "app" {
 }
 
 resource "google_storage_bucket" "src" {
+  #checkov:skip=CKV_GCP_78:holds only the code zip, rebuilt on every deploy
+  #checkov:skip=CKV_GCP_62:private bucket with no user data, access logs would need a second bucket
   name                        = "${var.project_id}-job-radar-src"
   location                    = var.region
   uniform_bucket_level_access = true
@@ -68,6 +70,7 @@ resource "google_storage_bucket_object" "app" {
 
 # Container images are cleaned up so storage stays inside the free 0.5 GB.
 resource "google_artifact_registry_repository" "images" {
+  #checkov:skip=CKV_GCP_84:customer-managed keys cost money, Google-managed encryption is on
   repository_id = "job-radar"
   location      = var.region
   format        = "DOCKER"
@@ -94,6 +97,7 @@ resource "google_service_account" "sa" {
 }
 
 resource "google_project_iam_member" "build" {
+  #checkov:skip=CKV_GCP_49:Google's standard role for the build account
   project = var.project_id
   role    = "roles/cloudbuild.builds.builder"
   member  = "serviceAccount:${google_service_account.sa["build"].email}"
@@ -131,6 +135,7 @@ locals {
 }
 
 resource "google_cloudfunctions2_function" "app" {
+  #checkov:skip=CKV_GCP_124:ingest is called from the browser, digest requires the scheduler identity
   for_each = local.functions
   name     = "job-radar-${each.key}"
   location = var.region
@@ -170,6 +175,7 @@ resource "google_cloudfunctions2_function" "app" {
 
 # The extension reaches ingest from the internet (guarded by the key). Only the scheduler reaches digest.
 resource "google_cloud_run_service_iam_member" "invoke" {
+  #checkov:skip=CKV_GCP_102:ingest is public on purpose and checks a secret key
   for_each = {
     ingest = "allUsers"
     digest = "serviceAccount:${google_service_account.sa["scheduler"].email}"
