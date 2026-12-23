@@ -1,8 +1,15 @@
 // Service worker: the only place that talks to the Lambda. Content scripts are
 // subject to the page's CORS rules; the worker is not (host_permissions covers it).
-importScripts('config.js');
+// config.js exists only for a cloud install. Without it, everything stays in this browser.
+try {
+  importScripts('config.js');
+} catch {
+  console.log('[job-radar] no config.js: local mode');
+}
+importScripts('defaults.js', 'local.js');
 
 async function post(body) {
+  if (typeof JOB_RADAR_CONFIG === 'undefined') return localPost(body);
   const res = await fetch(JOB_RADAR_CONFIG.endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-job-radar-key': JOB_RADAR_CONFIG.key },
