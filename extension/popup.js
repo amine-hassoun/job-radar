@@ -107,7 +107,7 @@ async function loadList() {
     return;
   }
   render(res.body.jobs, !!res.body.more);
-  note('');
+  note(res.body.local ? 'Local mode: jobs are saved in this browser only.' : '');
 }
 
 $('all').addEventListener('change', () => {

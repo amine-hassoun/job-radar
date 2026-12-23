@@ -1,17 +1,5 @@
 // Builds a LinkedIn job-search link from my saved preferences and opens it in a new tab.
 // Loaded after popup.js, whose $(id) helper it reuses.
-const DEFAULT_PREFS = {
-  titles: [
-    'DevOps Engineer', 'DevOps Consultant', 'Cloud Engineer', 'Cloud Infrastructure Engineer',
-    'Platform Engineer', 'Site Reliability Engineer (SRE)', 'DevSecOps Engineer',
-    'CloudOps Engineer', 'Infrastructure Engineer', 'Automation Engineer',
-  ],
-  workplace: ['Remote'],
-  levels: [],
-  location: '',
-  extra: '',
-  hours: 30,
-};
 
 // LinkedIn's search reads a plain sentence, so preferences become words in that sentence.
 function searchSentence(p) {
@@ -38,6 +26,7 @@ function readForm() {
     levels: ticked('levels'),
     location: $('location').value.trim(),
     extra: $('extra').value.trim(),
+    skills: $('skills').value.split('\n').map((t) => t.trim()).filter(Boolean),
     hours: Math.max(1, Math.round(Number($('hours').value)) || DEFAULT_PREFS.hours),
   };
 }
@@ -47,6 +36,7 @@ function fillForm(p) {
   for (const name of ['workplace', 'levels']) {
     document.querySelectorAll(`input[name=${name}]`).forEach((c) => (c.checked = p[name].includes(c.value)));
   }
+  $('skills').value = p.skills.join('\n');
   $('location').value = p.location;
   $('extra').value = p.extra;
   $('hours').value = p.hours;
