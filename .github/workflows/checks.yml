@@ -46,6 +46,13 @@ jobs:
           terraform init -backend=false
           terraform validate
 
+      - name: Azure Terraform (fmt, validate)
+        working-directory: azure
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false
+          terraform validate
+
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"

@@ -4,7 +4,7 @@ Save the LinkedIn jobs you look at, see the best matches first, and copy them al
 
 Pick **one** of the two options.
 
-## ⭐ Option 1: on your computer (recommended: easiest, free, no account)
+## ⭐ Option 1: on your computer (recommended: easiest, completely free, no account)
 
 You need Google Chrome or Microsoft Edge.
 
@@ -28,12 +28,14 @@ Done. Your jobs are saved in your browser only. Removing the extension deletes t
 
 Adds a daily email with your best new matches.
 
-| Cloud | Status |
-|---|---|
-| ⭐ **AWS (recommended)** | [setup guide](docs/aws.md) (one script, needs the AWS CLI and Terraform) |
-| Google Cloud | [setup guide](docs/gcp.md) (runs in your browser's Cloud Shell) |
-| Azure | Coming next |
+| Cloud | Cost | Setup |
+|---|---|---|
+| ⭐ **AWS (recommended)** | Free* | [guide](docs/aws.md) (needs the AWS CLI and Terraform) |
+| Google Cloud | Free* | [guide](docs/gcp.md) (runs in your browser) |
+| Azure | Nearly free: storage is billed, typically cents a month | [guide](docs/azure.md) (runs in your browser) |
+
+\* Free within the provider's free allowances. A cloud account needs a payment card.
 
 ## How it is built
 
-Chrome extension (Manifest V3). The AWS version uses Lambda, DynamoDB, EventBridge and SNS, managed with Terraform and tested in CI. Details: [docs/aws.md](docs/aws.md). License: [MIT](LICENSE).
+Chrome extension (Manifest V3) with serverless Python backends for AWS, Google Cloud and Azure, managed with Terraform and checked in CI. Details: [docs/aws.md](docs/aws.md). License: [MIT](LICENSE).

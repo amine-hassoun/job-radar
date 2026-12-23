@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Job Radar Capture",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Capture the LinkedIn job postings I'm viewing, for personal fit scoring.",
   "action": {
     "default_popup": "popup.html"
@@ -16,7 +16,8 @@
   },
   "host_permissions": [
     "https://*.lambda-url.eu-west-3.on.aws/*",
-    "https://*.run.app/*"
+    "https://*.run.app/*",
+    "https://*.azurewebsites.net/*"
   ],
   "content_scripts": [
     {
