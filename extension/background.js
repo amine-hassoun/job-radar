@@ -1,18 +1,24 @@
 // Service worker: the only place that talks to the Lambda. Content scripts are
 // subject to the page's CORS rules; the worker is not (host_permissions covers it).
-// config.js exists only for a cloud install. Without it, everything stays in this browser.
+// The cloud address comes from the settings panel, or from config.js. With neither, everything stays in this browser.
 try {
   importScripts('config.js');
 } catch {
-  console.log('[job-radar] no config.js: local mode');
+  console.log('[job-radar] no config.js');
 }
 importScripts('defaults.js', 'local.js', 'ai.js');
 
-async function post(body) {
-  if (typeof JOB_RADAR_CONFIG === 'undefined') return localPost(body);
-  const res = await fetch(JOB_RADAR_CONFIG.endpoint, {
+async function cloudConfig() {
+  const { cloud } = await chrome.storage.local.get('cloud'); // entered in the settings panel
+  return cloud || (typeof JOB_RADAR_CONFIG === 'undefined' ? null : JOB_RADAR_CONFIG);
+}
+
+async function post(body, config) {
+  const cloud = config || (await cloudConfig());
+  if (!cloud) return localPost(body);
+  const res = await fetch(cloud.endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-job-radar-key': JOB_RADAR_CONFIG.key },
+    headers: { 'Content-Type': 'application/json', 'x-job-radar-key': cloud.key },
     body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
@@ -87,7 +93,19 @@ async function deleteJobs(ids) {
   return { status: 200, body: { deleted } };
 }
 
+// Save a cloud address only once it answers correctly; `null` disconnects.
+async function connect(cloud) {
+  if (cloud) {
+    const test = await post({ action: 'list' }, cloud);
+    if (test.status !== 200 || !Array.isArray(test.body.jobs)) return { ...test, status: test.status === 200 ? 0 : test.status, error: 'not a job-radar address' };
+    await chrome.storage.local.set({ cloud });
+  } else await chrome.storage.local.remove('cloud');
+  await sync();
+  return { status: 200, body: {} };
+}
+
 const HANDLERS = {
+  JOB_RADAR_CONNECT: (msg) => connect(msg.cloud),
   JOB_RADAR_SEND: (msg) => sendJob(msg.job),
   JOB_RADAR_API: (msg) => post(msg.body), // list / export, read-only
   JOB_RADAR_SYNC: () => sync(),

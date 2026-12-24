@@ -91,11 +91,6 @@ const JOB_RADAR_CONFIG = {
 };
 CONFIG
 echo "Wrote extension/config.js"
-if ! grep -q "lambda-url.$REGION.on.aws" extension/manifest.json; then
-  sed -i.bak -E "s#lambda-url\.[a-z0-9-]+\.on\.aws#lambda-url.$REGION.on.aws#" extension/manifest.json
-  rm -f extension/manifest.json.bak
-  echo "Updated extension/manifest.json for region $REGION."
-fi
 
 say "Confirm your email"
 echo "AWS sent a confirmation link to $EMAIL (check spam). Click it: I'll wait up to 5 minutes."

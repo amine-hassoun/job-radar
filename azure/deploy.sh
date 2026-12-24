@@ -22,12 +22,8 @@ cp ../gcp/function/main.py "$BUILD/core.py"
 (cd "$BUILD" && zip -q app.zip ./*)
 az functionapp deployment source config-zip -g job-radar -n "$APP" --src "$BUILD/app.zip" --build-remote true -o none
 
-cat > ../extension/config.js <<CONFIG
-const JOB_RADAR_CONFIG = {
-  endpoint: "$(terraform output -raw ingest_url)",
-  key: "$KEY",
-};
-CONFIG
-(cd .. && zip -qr "$HOME/job-radar-extension.zip" extension)
-echo "==> Done. Download ~/job-radar-extension.zip (it holds your private key: do not share it)."
-command -v download >/dev/null && download "$HOME/job-radar-extension.zip" || true
+echo
+echo "==> Done. In the extension, open the settings (gear), and under My cloud paste:"
+echo "URL: $(terraform output -raw ingest_url)"
+echo "Key: $KEY"
+echo "The key is private: do not share it."

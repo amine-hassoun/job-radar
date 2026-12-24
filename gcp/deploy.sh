@@ -19,12 +19,8 @@ printf 'project_id = "%s"\n' "$PROJECT" > terraform.tfvars
 terraform init -input=false
 terraform apply
 
-cat > ../extension/config.js <<CONFIG
-const JOB_RADAR_CONFIG = {
-  endpoint: "$(terraform output -raw ingest_url)",
-  key: "$(gcloud secrets versions access latest --secret=job-radar-key)",
-};
-CONFIG
-(cd .. && zip -qr "$HOME/job-radar-extension.zip" extension)
-echo "==> Done. Download ~/job-radar-extension.zip (it holds your private key: do not share it)."
-command -v cloudshell >/dev/null && cloudshell download "$HOME/job-radar-extension.zip" || true
+echo
+echo "==> Done. In the extension, open the settings (gear), and under My cloud paste:"
+echo "URL: $(terraform output -raw ingest_url)"
+echo "Key: $(gcloud secrets versions access latest --secret=job-radar-key)"
+echo "The key is private: do not share it."

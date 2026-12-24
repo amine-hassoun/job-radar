@@ -32,7 +32,7 @@ In the extension, open **✨ AI powered**, then **Setup**: enter your key, pick 
 
 ## Option 2: in your own cloud (for technical users)
 
-Keeps your jobs in your own cloud account instead of one browser.
+Keeps your jobs in your own cloud account instead of one browser. Set it up with your cloud's guide, then paste its URL and key into the extension under **⚙**.
 
 | Cloud | Cost | Setup |
 |---|---|---|

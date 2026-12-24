@@ -10,6 +10,7 @@ Everything runs in your browser; you install nothing but the extension.
    git clone https://github.com/amine-hassoun/job-radar && cd job-radar && ./gcp/deploy.sh
    ```
 
-4. Unzip the downloaded file, open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the `extension` folder.
+4. Install the extension: [download job-radar](https://github.com/amine-hassoun/job-radar/archive/refs/heads/main.zip), unzip it, open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the `extension` folder.
+5. Open the extension, click **⚙**, paste the URL and key that the script printed under **My cloud**, and click **Test and connect**.
 
 To remove everything: `terraform -chdir=gcp destroy`, or delete the project.
