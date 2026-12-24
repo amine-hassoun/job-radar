@@ -1,0 +1,39 @@
+/* Aurora: deep violet with mint. Shared by the popup and the settings page. */
+@font-face { font-family: Sora; src: url(fonts/Sora.ttf); font-weight: 100 800; }
+:root { --bg: #1a1228; --surface: #271b3d; --line: #3b2c58; --ink: #f3eefc; --mute: #b4a8cc; --mint: #7ff0c8; --on: #0f2a22; --danger: #ff9db0; color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.5 Sora, system-ui, sans-serif; }
+a { color: var(--ink); text-decoration: none; font-weight: 600; }
+a:hover { color: var(--mint); }
+h1 { font-size: 18px; margin: 0; flex: 1; }
+h2 { font-size: 16px; margin: 0 0 12px; }
+button, input, select, textarea { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+button { min-height: 38px; padding: 6px 14px; font-weight: 600; border-radius: 22px; cursor: pointer; transition: box-shadow .2s, border-color .2s, transform .1s; }
+button:hover { border-color: var(--mint); box-shadow: 0 0 14px rgba(127, 240, 200, .3); }
+button:active { transform: scale(.97); }
+:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.primary, .tabs .active { background: var(--mint); border-color: var(--mint); color: var(--on); }
+.danger { color: var(--danger); }
+input, select, textarea { padding: 8px 12px; }
+input[type=checkbox] { accent-color: var(--mint); }
+label { display: flex; gap: 8px; align-items: center; }
+.field { display: block; margin-bottom: 12px; }
+.field input, .field select, .field textarea, textarea { display: block; width: 100%; margin-top: 4px; }
+.row, .checks, .tabs, #filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.row { justify-content: space-between; }
+.tabs button, .grow { flex: 1; }
+header { display: flex; align-items: center; gap: 10px; }
+header img { width: 28px; height: 28px; }
+.meta, #stats, #msg, #preview { color: var(--mute); font-size: 12px; }
+.flag { color: var(--danger); }
+.empty { padding: 20px 4px; color: var(--mute); }
+.job { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line); animation: appear .25s ease-out; transition: opacity .2s, transform .2s; }
+.job > div { flex: 1; }
+.job.leaving { opacity: 0; transform: translateX(24px); }
+.score { min-width: 30px; font-weight: 800; color: var(--mint); }
+#jobs, #ai-jobs { max-height: 260px; overflow: auto; }
+pre { white-space: pre-wrap; margin: 6px 0; font: inherit; color: var(--mute); }
+#f-fit { width: 90px; }
+@keyframes appear { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { *, *:hover { animation: none !important; transition: none !important; } }

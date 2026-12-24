@@ -132,7 +132,7 @@ $('copy').addEventListener('click', async () => {
   }
   const text = toPrompt(jobs);
   await navigator.clipboard.writeText(text);
-  note(`✅ Copied ${jobs.length} job(s), ${text.length.toLocaleString()} characters. Paste into Claude.`);
+  note(`✅ Copied ${jobs.length} job(s), ${text.length.toLocaleString()} characters. Paste it into your AI chat or notes.`);
 });
 
 // ---- delete after applying ----
@@ -140,6 +140,7 @@ $('del').addEventListener('click', async () => {
   const ids = checkedIds();
   if (!ids.length) return note('Check the jobs you applied to first.');
   if (!confirm(`Delete ${ids.length} job(s) from storage? Use this after you've applied. It can't be undone.`)) return;
+  document.querySelectorAll('#jobs input:checked').forEach((c) => c.closest('.job').classList.add('leaving'));
   const res = await chrome.runtime.sendMessage({ type: 'JOB_RADAR_DELETE', ids });
   if (res.status !== 200) {
     await loadList();
