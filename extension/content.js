@@ -1,4 +1,4 @@
-const JR_VERSION = '0.13.0';
+const JR_VERSION = '0.14.0';
 console.log(`[job-radar] content script loaded v${JR_VERSION}`, window.location.href);
 
 const SELECTORS = {
@@ -307,7 +307,7 @@ function makeBtn(anchor) {
     // Fallback when LinkedIn's markup changes: a floating button (above the messaging dock) that always works.
     Object.assign(btn.style, {
       padding: '10px 18px',
-      borderRadius: '999px', border: '1px solid #1A3C5E', background: '#1A3C5E', color: '#fff',
+      borderRadius: '999px', border: '1px solid #7ff0c8', background: '#1a1228', color: '#7ff0c8',
       font: '600 14px system-ui', cursor: 'pointer',
     });
   }

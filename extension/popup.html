@@ -1,140 +1,40 @@
 <!doctype html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <style>
-      body { width: 400px; font: 13px system-ui; margin: 12px; }
-      button { padding: 7px 10px; cursor: pointer; }
-      .full { width: 100%; }
-      .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 8px 0; }
-      label { display: flex; gap: 6px; align-items: center; }
-      pre { white-space: pre-wrap; max-height: 90px; overflow: auto; margin: 6px 0; }
-      hr { border: 0; border-top: 1px solid #ccc; margin: 12px 0; }
-      #jobs { max-height: 260px; overflow: auto; border: 1px solid #ccc; border-radius: 6px; }
-      .job { display: flex; gap: 8px; padding: 6px 8px; border-bottom: 1px solid #eee; align-items: flex-start; }
-      .job:last-child { border-bottom: 0; }
-      .score { min-width: 28px; font-weight: 700; color: #1A3C5E; }
-      .meta { color: #555; font-size: 12px; }
-      .flag { color: #B3261E; }
-      .empty { padding: 12px; color: #555; }
-      .danger { color: #B3261E; }
-      #stats, #msg { color: #555; margin-top: 6px; }
-      #search { flex: 1; }
-      #settings { border: 1px solid #ccc; border-radius: 6px; padding: 8px; margin-bottom: 8px; }
-      #settings[hidden] { display: none; }
-      .field { display: block; margin-bottom: 8px; }
-      .field textarea, .field input { display: block; box-sizing: border-box; width: 100%; font: inherit; margin-top: 2px; }
-      .checks { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
-      #preview { color: #555; font-size: 12px; }
-      .tabs { display: flex; gap: 4px; margin-bottom: 8px; }
-      .tabs button { flex: 1; }
-      .tabs .active { font-weight: 700; border-bottom: 3px solid #1A3C5E; }
-      [hidden] { display: none !important; }
-      select, #tab-ai input:not([type=checkbox]), #tab-ai textarea { font: inherit; }
-      #tab-ai textarea { display: block; box-sizing: border-box; width: 100%; margin: 4px 0; }
-      #filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-      #f-fit { width: 70px; }
-      #ai-jobs .job > div { flex: 1; }
-    </style>
-  </head>
-  <body>
-    <div class="tabs">
-      <button id="show-jobs" class="active">Jobs</button>
-      <button id="show-ai">✨ AI powered</button>
-    </div>
-    <div id="tab-jobs">
-    <div class="row">
-      <button id="search" title="Opens a LinkedIn job search built from your preferences">Search LinkedIn jobs</button>
-      <button id="gear" title="Settings" aria-label="Settings">⚙</button>
-    </div>
-    <div id="settings" hidden>
-      <label class="field">Job titles (one per line)<textarea id="titles" rows="6"></textarea></label>
-      <div class="checks">
-        <label><input type="checkbox" name="workplace" value="Remote" /> Remote</label>
-        <label><input type="checkbox" name="workplace" value="Hybrid" /> Hybrid</label>
-        <label><input type="checkbox" name="workplace" value="On-site" /> On-site</label>
-      </div>
-      <div class="checks">
-        <label><input type="checkbox" name="levels" value="Internship" /> Internship</label>
-        <label><input type="checkbox" name="levels" value="Junior" /> Junior</label>
-        <label><input type="checkbox" name="levels" value="Mid-level" /> Mid-level</label>
-        <label><input type="checkbox" name="levels" value="Senior" /> Senior</label>
-      </div>
-      <label class="field">Location (optional)<input id="location" placeholder="France" /></label>
-      <label class="field">Posted in the past (hours)<input id="hours" type="number" min="1" /></label>
-      <label class="field">Extra words (optional)<input id="extra" placeholder="with visa sponsorship" /></label>
-      <div id="preview"></div>
-      <hr />
-      <strong>My cloud (optional)</strong>
-      <div class="meta">Leave empty to keep jobs in this browser. Saved jobs are not copied across.</div>
-      <label class="field">URL<input id="cloud-url" placeholder="https://…" /></label>
-      <label class="field">Key<input id="cloud-key" type="password" autocomplete="off" /></label>
-      <button id="cloud-connect">Test and connect</button>
-      <button id="cloud-off" hidden>Disconnect</button>
-      <div id="cloud-status" class="meta"></div>
-      <hr />
-      <strong>No cloud yet?</strong>
-      <ol class="meta">
-        <li>Create your cloud account and add a budget alert.</li>
-        <li>Pick it below and click the button. The command is copied and the cloud's terminal opens.</li>
-        <li>Paste it (Ctrl+V), press Enter and answer the questions.</li>
-        <li>Copy the URL and key it prints into the fields above.</li>
-      </ol>
-      <select id="setup-cloud"><option value="aws">AWS</option><option value="gcp">Google Cloud</option><option value="azure">Azure</option></select>
-      <button id="setup-go">Set up my cloud</button>
-      <textarea id="setup-cmd" rows="3" readonly style="width: 100%; box-sizing: border-box"></textarea>
-    </div>
-    <label><input type="checkbox" id="record" /> Record mode (auto-capture jobs I open)</label>
-    <button id="capture" class="full" style="margin-top: 8px">Capture this job now</button>
-    <pre id="out"></pre>
-
-    <hr />
-    <div class="row">
-      <strong>Captured jobs</strong>
-    </div>
-    <div class="row">
-      <label><input type="checkbox" id="all" /> select all</label>
-      <span id="count"></span>
-    </div>
-    <div id="jobs"></div>
-    <div class="row">
-      <button id="copy" title="Copies the checked jobs (or all listed if none are checked) with full descriptions">Copy job list</button>
-      <button id="del" class="danger" title="Deletes the checked jobs from storage. Use after you've applied.">Delete checked (applied)</button>
-    </div>
-    <div id="msg"></div>
-    <div id="stats"></div>
-    </div>
-    <div id="tab-ai" hidden>
-      <details id="ai-setup">
-        <summary>Setup: AI provider and CV</summary>
-        <label class="field">Provider<select id="ai-provider"><option value="anthropic">Anthropic (Claude)</option><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option><option value="compatible">Other (OpenAI-compatible)</option></select></label>
-        <label class="field" id="ai-base-field" hidden>Base URL<input id="ai-base" placeholder="https://openrouter.ai/api/v1" /></label>
-        <label class="field">API key<input id="ai-key" type="password" autocomplete="off" /></label>
-        <button id="ai-connect">Connect and list models</button>
-        <label class="field">Model<input id="ai-model" list="ai-model-list" /><datalist id="ai-model-list"></datalist></label>
-        <label class="field">My CV (PDF or text file)<input id="ai-file" type="file" accept=".pdf,.txt,.md" /></label>
-        <textarea id="ai-cv" rows="5" placeholder="…or paste your CV here"></textarea>
-        <label class="field">My dealbreakers and notes<textarea id="ai-notes" rows="3" placeholder="No on-call. I need remote. Friendly tone in letters."></textarea></label>
-        <div class="meta">Your key and CV are stored in this browser. CV and job text are sent to your provider, which bills you.</div>
-      </details>
-      <div id="filters">
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Job Radar</title>
+<link rel="stylesheet" href="theme.css" />
+<style>body { width: 400px; padding: 14px; }</style>
+</head>
+<body>
+<header><img src="icons/48.png" alt="" /><h1>job-radar</h1><button id="gear" aria-label="Settings" title="Settings">⚙︎</button></header>
+<nav class="tabs"><button id="show-jobs" class="active">Jobs</button><button id="show-ai">AI powered</button></nav>
+<div id="tab-jobs">
+  <div class="row"><button id="search" class="grow">Search LinkedIn jobs</button><button id="capture">Capture this job</button></div>
+  <label><input type="checkbox" id="record" /> Record mode: save every job I open</label>
+  <pre id="out"></pre>
+  <div class="row"><label><input type="checkbox" id="all" /> Select all</label><span id="count" class="meta"></span></div>
+  <div id="jobs"></div>
+  <div class="row"><button id="copy" class="primary grow">Copy job list</button><button id="del" class="danger">Delete applied</button></div>
+  <div id="msg"></div>
+  <div id="stats"></div>
+</div>
+<div id="tab-ai" hidden>
+  <div id="ai-hint" class="empty" hidden>Add your AI key and CV to rate jobs and write cover letters. <button id="ai-open" class="primary">Set up AI</button></div>
+  <div id="filters">
         <select id="f-language"><option value="">Any language</option></select>
         <select id="f-level"><option value="">Any level</option><option value="internship">Internship</option><option value="junior">Junior</option><option value="mid">Mid-level</option><option value="senior">Senior</option></select>
         <select id="f-mode"><option value="">Any work mode</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option></select>
         <input id="f-fit" type="number" min="0" max="100" placeholder="Min fit" />
         <label><input type="checkbox" id="f-deal" /> hide dealbreakers</label>
       </div>
-      <div class="row">
-        <button id="ai-evaluate">Evaluate new jobs</button>
-        <button id="ai-window">Open in a tab</button>
-      </div>
-      <div id="ai-status" class="meta"></div>
-      <div id="ai-jobs"></div>
-    </div>
-    <script src="popup.js"></script>
-    <script src="defaults.js"></script>
-    <script src="search.js"></script>
-    <script src="cloud.js"></script>
-    <script src="ai-ui.js"></script>
-  </body>
+  <div class="row"><button id="ai-evaluate" class="primary grow">Evaluate new jobs</button></div>
+  <div id="ai-status" class="meta"></div>
+  <div id="ai-jobs"></div>
+</div>
+<script src="popup.js"></script>
+<script src="defaults.js"></script>
+<script src="search.js"></script>
+<script src="ai-ui.js"></script>
+</body>
 </html>
