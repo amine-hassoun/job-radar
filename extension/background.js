@@ -6,7 +6,7 @@ try {
 } catch {
   console.log('[job-radar] no config.js: local mode');
 }
-importScripts('defaults.js', 'local.js');
+importScripts('defaults.js', 'local.js', 'ai.js');
 
 async function post(body) {
   if (typeof JOB_RADAR_CONFIG === 'undefined') return localPost(body);
@@ -60,6 +60,7 @@ async function sync() {
     const captured = {};
     for (const job of result.body.jobs) captured[job.jobId] = job.score;
     await chrome.storage.local.set({ captured, lastSync: Date.now() });
+    if (!result.body.more) await dropAi((id) => !(id in captured));
   }
   return result;
 }
@@ -81,6 +82,7 @@ async function deleteJobs(ids) {
       gone[id] = Date.now();
     }
     await chrome.storage.local.set({ captured, deleted: gone });
+    await dropAi((id) => batch.includes(id));
   }
   return { status: 200, body: { deleted } };
 }
@@ -90,6 +92,7 @@ const HANDLERS = {
   JOB_RADAR_API: (msg) => post(msg.body), // list / export, read-only
   JOB_RADAR_SYNC: () => sync(),
   JOB_RADAR_DELETE: (msg) => deleteJobs(msg.ids),
+  JOB_RADAR_AI: (msg) => runAi(msg),
 };
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {

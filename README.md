@@ -24,6 +24,12 @@ Done. Your jobs are saved in your browser only. Removing the extension deletes t
 4. Click **Copy job list** and paste it where you write your cover letters.
 5. After applying, tick the job and click **Delete checked (applied)**.
 
+## ✨ AI powered tab (optional, works with every option)
+
+Bring your own API key (Anthropic, OpenAI, Google Gemini or any OpenAI-compatible service) to rate jobs against your CV, filter them by language, level and work mode, and write a cover letter per job. Your AI provider charges for this use; it is not part of the free options.
+
+In the extension, open **✨ AI powered**, then **Setup**: enter your key, pick a model and add your CV.
+
 ## Option 2: in your own cloud (for technical users)
 
 Adds a daily email with your best new matches.
