@@ -32,25 +32,25 @@ def aws():
                 {"AttributeName": "job_id", "AttributeType": "S"},
                 {"AttributeName": "digest_pk", "AttributeType": "S"},
                 {"AttributeName": "captured_pk", "AttributeType": "S"},
-                {"AttributeName": "score", "AttributeType": "N"},
+                {"AttributeName": "ingested_at", "AttributeType": "S"},
             ],
             KeySchema=[{"AttributeName": "job_id", "KeyType": "HASH"}],
             GlobalSecondaryIndexes=[{
                 "IndexName": "pending-index",
                 "KeySchema": [
                     {"AttributeName": "digest_pk", "KeyType": "HASH"},
-                    {"AttributeName": "score", "KeyType": "RANGE"},
+                    {"AttributeName": "ingested_at", "KeyType": "RANGE"},
                 ],
                 "Projection": {"ProjectionType": "INCLUDE",
-                               "NonKeyAttributes": ["title", "company", "location", "url", "source", "matched", "flags"]},
+                               "NonKeyAttributes": ["title", "company", "location", "url", "source"]},
             }, {
                 "IndexName": "captured-index",
                 "KeySchema": [
                     {"AttributeName": "captured_pk", "KeyType": "HASH"},
-                    {"AttributeName": "score", "KeyType": "RANGE"},
+                    {"AttributeName": "ingested_at", "KeyType": "RANGE"},
                 ],
                 "Projection": {"ProjectionType": "INCLUDE",
-                               "NonKeyAttributes": ["title", "company", "location", "url", "source", "matched", "flags", "ingested_at"]},
+                               "NonKeyAttributes": ["title", "company", "location", "url", "source"]},
             }],
             BillingMode="PAY_PER_REQUEST",  # moto only; real table is PROVISIONED (see database.tf)
         )
@@ -59,7 +59,7 @@ def aws():
         topic = boto3.client("sns").create_topic(Name="job-radar")["TopicArn"]
         os.environ["TOPIC_ARN"] = topic
         mods = {}
-        for name in ("scoring", "store", "ingest", "digest"):
+        for name in ("store", "ingest", "digest"):
             mod = importlib.import_module(name)
             mods[name] = importlib.reload(mod)
         yield type("Env", (), mods)

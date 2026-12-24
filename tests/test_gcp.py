@@ -39,7 +39,7 @@ class Jobs(dict):
         return Doc(self, key)
 
     def order_by(self, *_, **__):
-        docs = sorted((Doc(self, k) for k in self), key=lambda d: -d.to_dict()["score"])
+        docs = sorted((Doc(self, k) for k in self), key=lambda d: d.to_dict()["expires_at"], reverse=True)
         return SimpleNamespace(limit=lambda n: SimpleNamespace(stream=lambda: docs[:n]))
 
     def where(self, field, _, value):

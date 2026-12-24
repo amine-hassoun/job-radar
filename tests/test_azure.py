@@ -50,7 +50,7 @@ def test_api_on_table_storage(monkeypatch):
            "description": "Terraform, Kubernetes and AWS with CI/CD pipelines, remote. " * 3}
 
     assert call({"jobs": [job]})["stored"] == 1 and call({"jobs": [job]})["duplicates"] == 1
-    assert "terraform" in call({"action": "list"})["jobs"][0]["matched"]
+    assert call({"action": "list"})["jobs"][0]["title"] == "DevOps Engineer"
     assert json.loads(core.digest(None)[0]) == {"sent": 1}
     assert json.loads(core.digest(None)[0]) == {"sent": 0}
     table.purge(datetime.now(timezone.utc) + timedelta(days=31))

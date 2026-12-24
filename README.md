@@ -1,6 +1,6 @@
 # job-radar
 
-Save the LinkedIn jobs you look at, see the best matches first, and copy them all in one click to write your applications.
+Save the LinkedIn jobs you look at, keep them in one list, and copy them all in one click to write your applications.
 
 Pick **one** of the two options.
 
@@ -18,7 +18,7 @@ Done. Your jobs are saved in your browser only. Removing the extension deletes t
 
 ## Use it
 
-1. Click the job-radar icon (under the puzzle-piece button), then **⚙**. Enter your job titles and skills.
+1. Click the job-radar icon (under the puzzle-piece button), then **⚙**. Enter your job titles.
 2. Click **Search LinkedIn jobs**.
 3. On a job you like, click **Capture**. Or tick **Record mode** to save every job you open.
 4. Click **Copy job list** and paste it where you write your cover letters.
@@ -32,7 +32,7 @@ In the extension, open **✨ AI powered**, then **Setup**: enter your key, pick 
 
 ## Option 2: in your own cloud (for technical users)
 
-Adds a daily email with your best new matches.
+Adds a daily email with the jobs you captured.
 
 | Cloud | Cost | Setup |
 |---|---|---|

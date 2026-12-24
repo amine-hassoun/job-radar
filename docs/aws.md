@@ -4,7 +4,7 @@
 
 A personal, serverless job-search pipeline that costs **$0/month**.
 
-It captures the LinkedIn postings I open, scores every job against my profile with a transparent algorithm, and emails me one ranked digest each morning. A Chrome extension puts a **Capture** button on every posting and lets me copy them, with their full descriptions, straight into a chat to write cover letters.
+It captures the LinkedIn postings I open, and emails me one ranked digest each morning. A Chrome extension puts a **Capture** button on every posting and lets me copy them, with their full descriptions, straight into a chat to write cover letters.
 
 No servers, no LLM calls, no paid AWS services. Everything runs on the AWS Always Free tier and is defined in Terraform.
 
@@ -60,7 +60,6 @@ Good to know:
 - **Permissions:** your AWS user needs to create Lambda, DynamoDB, IAM roles, SNS, EventBridge, CloudWatch and SSM resources. On a personal account, `AdministratorAccess` is the simplest.
 - **Check it:** `./scripts/verify.sh` runs end-to-end checks (it needs Python only for its small helpers).
 - **Remove it:** see [Tear it all down](#12-tear-it-all-down).
-- **Make it yours:** the profile is the author's (DevOps, Europe). Tailor it to your CV in a few minutes with `python3 scripts/tailor.py init --cv cv.txt --titles "your target titles" --force`, then `terraform -chdir=infra apply`. [Details here](#10-tailor-it-to-your-cv-and-profile).
 
 ## What it does
 
@@ -68,10 +67,9 @@ Good to know:
 |---|---|
 | **Capture a LinkedIn posting** | A **Capture** button appears next to Save on every job. One click stores the title, company, location and full description. It becomes **Captured ✓**, or **Applied ✓** once removed. |
 | **Record mode** | Optional toggle: every posting I open is captured automatically. It never navigates or scrolls for me; the only thing it clicks is the description's "… more" link, to read the full text. |
-| **Score every job (0-100)** | Title rules, weighted skills, TF-IDF similarity to my profile, remote and location bonuses, penalties for visa or seniority wording. No model, fully explainable. |
-| **Daily email digest** | The best unsent matches, best first, with the skills that matched and a link. |
+| **Daily email digest** | The jobs captured since the last email, newest first, with links. |
 | **Search LinkedIn jobs** | Opens a LinkedIn job search in a new tab, built from my preferences (⚙): titles, workplace, level, location, age in hours. |
-| **Job list in the popup** | Every captured job, best score first. |
+| **Job list in the popup** | Every captured job, newest first. |
 | **Copy job list** | Copies the checked jobs (or all listed) with full descriptions as one ready-to-paste prompt for cover-letter writing. |
 | **Delete after applying** | Removes jobs I applied to from the database at once; the browser forgets them after 60 days. |
 | **Fail loudly** | CloudWatch alarms email me if any function errors. |
@@ -96,9 +94,8 @@ flowchart LR
 | Component | Where | Role |
 |---|---|---|
 | Chrome extension | `extension/` | Manifest V3. Content script (button, record mode), service worker (all network calls), popup (search link, list, copy, delete). |
-| `job-radar-ingest` | `infra/lambda/src/ingest.py` | One Function URL, shared-secret auth. Stores scored captures and serves the list / export / delete actions. |
+| `job-radar-ingest` | `infra/lambda/src/ingest.py` | One Function URL, shared-secret auth. Stores captures and serves the list / export / delete actions. |
 | `job-radar-digest` | `infra/lambda/src/digest.py` | Daily email of the best unsent matches. |
-| Scoring | `infra/lambda/src/scoring.py`, `profile.json` | The algorithm and all of its tunable data. |
 | DynamoDB | `infra/database.tf` | One table, two sparse indexes, TTL. |
 | Terraform | `infra/*.tf` | Everything above, plus IAM, schedules, SNS and alarms. |
 
@@ -107,30 +104,11 @@ flowchart LR
 ### A job's life
 
 1. **Arrival.** I click Capture on LinkedIn, or record mode does it (extension → Function URL → `ingest`).
-2. **Scoring.** Each job is scored once, at write time, so later reads never need the description.
 3. **Storage.** The job is written with a conditional put (`attribute_not_exists(job_id)`), which makes every write idempotent: re-capturing a known job is a no-op.
 4. **Indexing.** Two *sparse* indexes pick up the items that matter (see below).
 5. **Digest.** At 05:30 UTC `digest` queries the pending index, emails the best 25, then marks those jobs as notified.
 6. **Reading.** The popup lists, exports and deletes through the same Function URL.
 7. **Expiry.** A DynamoDB TTL removes everything after 30 days.
-
-### Scoring
-
-Scores run 0-100. Everything tunable lives in `infra/lambda/src/profile.json`, not in code.
-
-| Component | Points | Notes |
-|---|---|---|
-| Target title (DevOps, SRE, Platform, Cloud, ...) | +30 | An excluded title (intern, sales, manager, ...) is **-30** instead. |
-| Skills matched | up to +40 | Weighted: Terraform 9, Kubernetes 9, AWS 8, GitHub Actions 6, CI/CD 5, Docker 5, Helm/Prometheus/Ansible/IaC 4 each, and smaller weights for the rest. Capped at 40. |
-| TF-IDF similarity to my profile text | up to +10 | Cosine similarity with sublinear TF and smoothed IDF; 0.25 or more counts as a full match. |
-| Remote | +10 | Detected in title, location or the first 1,500 characters of the description. |
-| Remote or an EU location | +5 | |
-| Eligibility wording | -30 | "US only", "must be located in", work authorisation, fluent German/Dutch/...: the job is flagged `check-eligibility` rather than hidden. |
-| Seniority wording | -10 | "Principal", "staff engineer", "10+ years", ... flagged `senior-wording`. |
-
-Every number above comes from your profile: see [Tailor it to your CV](#10-tailor-it-to-your-cv-and-profile).
-
-The result is clamped to 0-100. A score of **45 or more** counts as a "fit" (`digest_min_score`) and is emailed; every capture is stored. Every stored job keeps the list of skills that matched, so a score is never a black box.
 
 ### Data model
 
@@ -140,7 +118,6 @@ One DynamoDB table, `job-radar-jobs`, key `job_id` = `<source>#<external id>` (f
 |---|---|
 | `title`, `company`, `location`, `url`, `source` | The posting |
 | `description` | Full text, up to 12,000 characters |
-| `score`, `matched`, `flags` | Result of the scoring |
 | `ingested_at`, `expires_at` | Timestamp and TTL (30 days) |
 | `digest_pk` | `PENDING` while the job awaits the digest, removed once it has been emailed |
 | `captured_pk` | `CAPTURED`: puts the job in the popup list |
@@ -148,8 +125,8 @@ One DynamoDB table, `job-radar-jobs`, key `job_id` = `<source>#<external id>` (f
 
 | Index | Key | Used by |
 |---|---|---|
-| `pending-index` | `digest_pk` + `score` | The digest: reads only unsent matches |
-| `captured-index` | `captured_pk` + `score` | The popup list, sorted by score |
+| `pending-index` | `digest_pk` + `ingested_at` | The digest: reads only unsent matches |
+| `captured-index` | `captured_pk` + `ingested_at` | The popup list, newest first |
 
 Both are **sparse**: an item only appears in an index while it carries that attribute, so each query reads a handful of small entries instead of scanning the table. That matters because the table has only 2 provisioned read units.
 
@@ -159,8 +136,8 @@ Everything the extension does goes through one Function URL. Requests are `POST`
 
 | Body | Effect |
 |---|---|
-| `{"jobs": [...]}` | Ingest up to 100 postings (validated, scored, stored) |
-| `{"action": "list"}` | Captured jobs, best score first |
+| `{"jobs": [...]}` | Ingest up to 100 postings (validated, stored) |
+| `{"action": "list"}` | Captured jobs, newest first |
 | `{"action": "export", "job_ids": ["..."]}` | Full records with descriptions |
 | `{"action": "delete", "job_ids": ["..."]}` | Remove jobs I applied to |
 
@@ -179,13 +156,13 @@ curl -s -X POST "$INGEST_URL" -H 'Content-Type: application/json' \
 - **Full descriptions.** LinkedIn shows only the first part of a long description until "… more" is clicked. Before every capture (button, popup or record mode) the extension clicks that control, but only the one inside the description block, never another section's "see more", then waits for the text to grow. A description that is already expanded is captured as is.
 - **Finding the data.** LinkedIn's class names are obfuscated, so the content script locates things by structure: the detail pane is the ancestor of the Save button that holds "About the job"; the title is the link to the current job; the company is the `/company/` link; the location is the first item of the "4 days ago · applicants" line.
 - **Local mirror.** The service worker keeps `captured` and `deleted` maps in `chrome.storage.local` so buttons render instantly, and re-syncs from the server at most every 10 minutes. Record mode skips anything already captured or deleted, which saves Lambda calls and write units.
-- **Bulk actions.** The popup lists the best 200 jobs by score, and the popup says "more below" when there are more. The API accepts at most 100 ids per request and every delete spends write units from a tiny provisioned budget, so deleting runs in batches of 25. If a batch fails, the earlier batches stay deleted and the popup reports how far it got.
+- **Bulk actions.** The popup lists the newest 200 jobs, and the popup says "more below" when there are more. The API accepts at most 100 ids per request and every delete spends write units from a tiny provisioned budget, so deleting runs in batches of 25. If a batch fails, the earlier batches stay deleted and the popup reports how far it got.
 - **Safe rendering.** Job titles come from the web, so the popup builds its lists with DOM APIs and `textContent`, never `innerHTML`.
 
 ### The digest
 
 ```
-Subject: Job Radar: 3 new match(es), top score 91
+Subject: Job Radar: 3 new job(s)
 
 3 new job match(es), best first.
 
@@ -215,9 +192,8 @@ job-radar/
 │   ├── monitoring.tf          Error alarms
 │   └── lambda/src/            Python source of both functions
 │       ├── ingest.py digest.py
-│       ├── scoring.py store.py
-│       └── profile.json       All scoring data
-├── scripts/                   quickstart.sh, tailor.py, verify.sh, reset_data.py, backfill_captured.sh
+│       ├── store.py
+├── scripts/                   quickstart.sh, verify.sh, reset_data.py, backfill_captured.sh
 ├── tests/                     pytest + moto
 ├── .github/workflows/checks.yml
 └── .checkov.yaml              Accepted IaC findings, each with a reason
@@ -382,7 +358,7 @@ Capture a job with the extension (next step), then send the digest by hand:
 aws lambda invoke --function-name job-radar-digest /dev/stdout
 ```
 
-Expect `{"sent": 1}` if the job scored 45 or more. The email arrives a few minutes later.
+Expect `{"sent": 1}`. The email arrives a few minutes later.
 
 ### 8. Install the extension
 
@@ -414,83 +390,11 @@ pytest tests -q            # 50 passed
 
 `verify.sh` checks drift, indexes, the capacity pool, function settings, the subscription, schedules, alarms, the API (auth, validation, scoring, duplicates, list, export, delete) and a real digest email. It creates two synthetic jobs and deletes them at the end. Expect `RESULT: N passed, 0 failed`.
 
-### 10. Tailor it to your CV and profile
-
-Out of the box the profile is the author's: DevOps and cloud roles, Europe, English and French. Everything that decides what you see lives in one file, `infra/lambda/src/profile.json`, and `scripts/tailor.py` builds it from your CV. It runs on your laptop, needs no AWS access and no network.
-
-**Where is the "search"?** job-radar runs no searches. The jobs are the LinkedIn postings you open (use LinkedIn's own filters and saved searches to steer what you see). Every capture is stored, and one scoring at least `digest_min_score` (45) is emailed. So tailoring the results means tailoring the profile.
-
-**1. Get your CV as text.** A `.txt` or `.md` file works as is. For a PDF, `pdftotext -layout cv.pdf cv.txt` (the tool also reads PDFs directly if `pdftotext` or `pypdf` is installed).
-
-**2. Generate a draft profile** (no AWS needed):
-
-```bash
-python3 scripts/tailor.py init --cv cv.txt \
-  --titles "data engineer, analytics engineer" \
-  --locations "france, germany, netherlands" \
-  --languages "english, french" \
-  --level mid --force
-```
-
-| Option | What it sets |
-|---|---|
-| `--cv` | The skills found in your CV, each weighted 1-9 by how often it appears (about 4 for one mention, 7 for three, 9 for seven). The 25 most prominent are kept. |
-| `--titles` (required) | The titles that earn the +30 title bonus. Title exclusions adapt: if you target "data scientist", that title is no longer excluded. |
-| `--locations` | Places that earn the +5 location bonus. Leave it out and only remote jobs get it. |
-| `--languages` | Languages you speak. A posting that requires fluency in any other language is flagged `check-eligibility`. |
-| `--level` | `junior`, `mid` (default) or `senior`: which seniority wording is penalised (for example "10+ years" for `mid`, "graduate" for `senior`). |
-| `--exclude` | Extra title words to rule out, for example `"consultant, support"`. |
-| `--min-score` | The score needed to be emailed (default 45). |
-
-The tool prints every skill it found with its weight. **It copies nothing from your CV into the profile** except skill names, so your name, email and phone never end up in the repository.
-
-Not sure which titles to target? Paste your CV into any AI assistant and ask it for ten job titles it fits, then use them as `--titles`. The app itself never calls an AI.
-
-**3. Validate it.** A broken regex would crash both Lambdas at start-up, so check before you deploy:
-
-```bash
-python3 scripts/tailor.py check        # errors block deployment; warnings are advice
-```
-
-**4. Try it on real postings.** Paste a posting into a file and see exactly where the points come from:
-
-```bash
-python3 scripts/tailor.py try --title "Senior Data Engineer" --location "Remote, Europe" < posting.txt
-```
-```
-Score 84/100   (FIT, would be emailed; fit threshold 45)
-
-  title        +30   target title (+30) or excluded title (-30)
-  skills       +32   matched: airflow, spark, dbt, snowflake  (capped at 40)
-  similarity    +7   TF-IDF cosine 0.18 (0.25 = full 10 points)
-  remote       +10   remote wording found
-  location      +5   remote, or a place from your list
-```
-
-Try one posting you would love and one you would hate. When the scores match your instinct, you are done; if not, edit `profile.json` (below), `check`, and `try` again.
-
-**5. Deploy.** `terraform -chdir=infra apply` (both functions get the new profile). Jobs are scored when they are stored, so jobs already in the table keep their old scores. To re-score everything, run `python3 scripts/reset_data.py` and capture the jobs again.
-
-**Tuning by hand.** Every field of `profile.json`:
-
-| Field | What it controls |
-|---|---|
-| `profile_text` | The words every posting is compared with (TF-IDF). `init` fills it with your titles and skills. |
-| `title_include` / `title_exclude` | Which titles earn +30 / -30 |
-| `skills` | `{name, weight, pattern}` rules. Their weights add up to at most 40 points. |
-| `remote_pattern`, `location_ok_pattern` | Remote and location bonuses |
-| `eligibility_patterns` | Visa, residency and language wording to flag. The defaults flag US/UK work-authorisation wording: remove those lines if you can work there. |
-| `seniority_penalty_pattern` | Wording that suggests the wrong seniority |
-| `digest_min_score` | Score needed to count as a fit and be emailed (default 45) |
-| `max_digest_items` | Maximum jobs per email (default 25) |
-
-Limits to know: the skill vocabulary behind `init` covers about 90 technology skills and tools, so for another field or a niche tool, add `skills` entries by hand. And always run `check` after editing by hand.
-
-### 11. Turn on CI (optional)
+### 10. Turn on CI (optional)
 
 Push to your own GitHub repository. `.github/workflows/checks.yml` needs no secrets: it runs the cost guard, `terraform fmt`/`validate`, the tests and checkov. Dependabot keeps the actions and providers current.
 
-### 12. Tear it all down
+### 11. Tear it all down
 
 ```bash
 cd infra && terraform destroy
@@ -512,14 +416,13 @@ aws s3 rb "s3://$BUCKET" --force
 | No Capture button | Open the console and filter by `job-radar`. You should see `content script loaded v...` and `button: beside the Save button`. No version means Chrome is loading an old copy: remove the extension and load the folder again. If LinkedIn changed its markup, adjust `structural()` and `findSaveButton()` in `content.js`. |
 | Popup shows "Server rejected the key" | `key` in `config.js` does not match the SSM parameter. |
 | Popup shows a network error | Wrong `endpoint`, or the region in `manifest.json` `host_permissions` does not match. |
-| No digest email | Subscription still `PendingConfirmation`; or nothing new scored 45 or more; or the digest already ran. Check logs: `aws logs tail /aws/lambda/job-radar-digest --since 24h`. |
+| No digest email | Subscription still `PendingConfirmation`; or nothing new was captured; or the digest already ran. Check logs: `aws logs tail /aws/lambda/job-radar-digest --since 24h`. |
 | `terraform apply` fails on capacity | Other tables in the account use the shared 25 RCU / 25 WCU pool. `verify.sh` prints the account-wide total. |
 
 ## Operations
 
 ```bash
 ./scripts/quickstart.sh you@example.com               # one-command install (safe to re-run)
-python3 scripts/tailor.py init|check|try              # tailor the scoring to your CV (step 10 of the tutorial)
 ./scripts/verify.sh                                   # full end-to-end check
 aws logs tail /aws/lambda/job-radar-ingest --since 1h  # recent logs (14-day retention)
 python3 scripts/reset_data.py                         # erase every stored job (asks you to type DELETE)
@@ -530,7 +433,7 @@ After `reset_data.py`, clear the extension's cache: `chrome://extensions` → th
 
 ## Testing and CI
 
-`pytest` with `moto` (no AWS account needed) runs **50 tests**: scoring (good and bad jobs, eligibility and title flags, similarity range), ingest (auth, validation, duplicates), digest (sends once, empties the pending index), the API (list, export, delete, validation), the helper scripts, the **profile tool** (skills and weights from a CV, no personal data copied, validation catches what would break a Lambda, a tailored profile really changes the scores), and the **quick start script itself**, run end to end against stubbed `aws` and `terraform` binaries (fresh install, re-run, unconfirmed email, missing credentials or region, old Terraform, declined prompt, bad usage).
+`pytest` with `moto` (no AWS account needed) runs **26 tests** covering the API on all three clouds, the digest, validation and the setup scripts.
 
 CI (`.github/workflows/checks.yml`) runs on every push and pull request:
 
@@ -547,9 +450,8 @@ CI (`.github/workflows/checks.yml`) runs on every push and pull request:
 |---|---|
 | Score once at write time | Reads never touch descriptions, so a tiny read budget is enough. |
 | Sparse indexes instead of scans | A scan would read every stored description. An index entry exists only while a job is unsent or listed. |
-| TF-IDF plus rules instead of an LLM | Free, deterministic, explainable, and fast. Each score shows its matched skills. |
 | Provisioned DynamoDB | On-demand has no free tier. The shared 25 RCU / 25 WCU pool makes small fixed capacity free. |
-| One Lambda zip, two functions | They share `scoring.py` and `store.py`, with separate least-privilege roles. |
+| One Lambda zip, two functions | They share `store.py`, with separate least-privilege roles. |
 | Publish, then mark, in the digest | At-least-once beats losing a match. |
 | Service worker owns the network | Content scripts are subject to the page's CORS; the worker is not. |
 | Overlay button, not inserted DOM | Inserting next to LinkedIn's Apply/Save row squeezed or overlapped its buttons, whatever the CSS. |
@@ -564,7 +466,6 @@ Lessons from building it:
 ## Limitations and roadmap
 
 - LinkedIn's markup changes often; the extension may need selector updates.
-- Profile generation covers tech roles; other fields need hand-edited skills.
 - CI runs static checks only. A plan/apply pipeline with OIDC is a natural next step.
 - The Terraform AWS provider warns that index `hash_key`/`range_key` are deprecated in favour of `key_schema`.
 

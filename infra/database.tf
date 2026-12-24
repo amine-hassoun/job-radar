@@ -24,32 +24,32 @@ resource "aws_dynamodb_table" "jobs" {
   }
 
   attribute {
-    name = "score"
-    type = "N"
+    name = "ingested_at"
+    type = "S"
   }
 
   # Sparse index: items only appear here while they carry digest_pk = "PENDING"
-  # (score >= threshold and not yet emailed). The digest reads this tiny index
+  # (not yet emailed). The digest reads this tiny index
   # instead of scanning the table, which keeps RCU use near zero.
   global_secondary_index {
     name               = "pending-index"
     hash_key           = "digest_pk"
-    range_key          = "score"
+    range_key          = "ingested_at"
     projection_type    = "INCLUDE"
-    non_key_attributes = ["title", "company", "location", "url", "source", "matched", "flags"]
+    non_key_attributes = ["title", "company", "location", "url", "source"]
     read_capacity      = 1
     write_capacity     = 1
   }
 
-  # Second sparse index: captured jobs (captured_pk = "CAPTURED"), sorted by score.
+  # Second sparse index: captured jobs (captured_pk = "CAPTURED"), sorted by capture time.
   # Powers the extension's list / "Captured" button state; the item disappears from it when deleted.
   # Small projection on purpose: descriptions are fetched on demand with BatchGetItem.
   global_secondary_index {
     name               = "captured-index"
     hash_key           = "captured_pk"
-    range_key          = "score"
+    range_key          = "ingested_at"
     projection_type    = "INCLUDE"
-    non_key_attributes = ["title", "company", "location", "url", "source", "matched", "flags", "ingested_at"]
+    non_key_attributes = ["title", "company", "location", "url", "source"]
     read_capacity      = 1
     write_capacity     = 1
   }

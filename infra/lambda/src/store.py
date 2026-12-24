@@ -1,4 +1,4 @@
-"""Shared DynamoDB access: build a scored item, write it only if new."""
+"""Shared DynamoDB access: build an item, write it only if new."""
 import os
 import time
 from datetime import datetime, timezone
@@ -6,8 +6,6 @@ from datetime import datetime, timezone
 import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
-
-import scoring
 
 # Provisioned throughput is tiny (Always Free pool), so let boto3 back off and retry on throttling.
 DDB = boto3.resource("dynamodb", config=Config(retries={"max_attempts": 10, "mode": "adaptive"}))
@@ -19,8 +17,7 @@ PENDING = "PENDING"  # value of the sparse-index key: present only while a job a
 CAPTURED = "CAPTURED"  # captured-index partition: every captured job, listed until I delete it
 
 
-def build_item(*, source, ext_id, title, company, location, description, url, similarity):
-    result = scoring.score_job(title, description, location, similarity)
+def build_item(*, source, ext_id, title, company, location, description, url):
     item = {
         "job_id": f"{source}#{ext_id}",
         "source": source,
@@ -28,17 +25,13 @@ def build_item(*, source, ext_id, title, company, location, description, url, si
         "company": company,
         "description": description[:DESCRIPTION_MAX],
         "url": url,
-        "score": result["score"],
-        "matched": result["matched"],
-        "flags": result["flags"],
         "ingested_at": datetime.now(timezone.utc).isoformat(),
         "expires_at": int(time.time()) + TTL_SECONDS,
         "captured_pk": CAPTURED,
+        "digest_pk": PENDING,  # removed once it has been emailed
     }
     if location:
         item["location"] = location
-    if result["score"] >= scoring.PROFILE["digest_min_score"]:
-        item["digest_pk"] = PENDING
     return item
 
 

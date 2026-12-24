@@ -13,7 +13,6 @@ import boto3
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-import scoring
 import store
 
 SSM = boto3.client("ssm")
@@ -67,7 +66,6 @@ def to_item(job):
         location=location,
         description=description,
         url=f"https://www.linkedin.com/jobs/view/{job_id}/",
-        similarity=scoring.similarities([description])[0],
     )
 
 
@@ -97,7 +95,7 @@ def ingest_jobs(body):
     if not isinstance(jobs, list) or not 1 <= len(jobs) <= MAX_BATCH:
         return reply(400, {"error": 'expected JSON {"jobs": [1-100 items]}'})
 
-    stored, duplicates, rejected, scores = 0, 0, [], []
+    stored, duplicates, rejected = 0, 0, []
     for index, job in enumerate(jobs):
         item = to_item(job)
         if item is None:
@@ -106,18 +104,17 @@ def ingest_jobs(body):
         try:
             if store.put_new(item):
                 stored += 1
-                scores.append(item["score"])
             else:
                 duplicates += 1
         except ClientError as err:
             print(json.dumps({"error": err.response["Error"]["Code"], "job_id": item["job_id"]}))
             return reply(500, {"error": "storage_error"})
 
-    return reply(200, {"stored": stored, "duplicates": duplicates, "rejected": rejected, "scores": scores})
+    return reply(200, {"stored": stored, "duplicates": duplicates, "rejected": rejected})
 
 
 def api_list(body):
-    """Captured jobs, best score first. Reads the sparse index (small projection): cheap on 1 RCU."""
+    """Captured jobs, newest first. Reads the sparse index (small projection): cheap on 1 RCU."""
     resp = store.TABLE.query(
         IndexName=CAPTURED_INDEX,
         KeyConditionExpression=Key("captured_pk").eq(store.CAPTURED),
@@ -131,9 +128,6 @@ def api_list(body):
             "company": it.get("company"),
             "location": it.get("location"),
             "url": it.get("url"),
-            "score": it.get("score"),
-            "matched": it.get("matched", []),
-            "flags": it.get("flags", []),
             "ingestedAt": it.get("ingested_at"),
         }
         for it in resp["Items"]
@@ -155,7 +149,7 @@ def api_export(body):
         request = resp.get("UnprocessedKeys") or {}
         if not request:
             break
-    items.sort(key=lambda it: -it.get("score", 0))
+    items.sort(key=lambda it: it.get("ingested_at", ""), reverse=True)
     jobs = [
         {
             "jobId": it["job_id"].split("#", 1)[1],
@@ -163,9 +157,6 @@ def api_export(body):
             "company": it.get("company"),
             "location": it.get("location"),
             "url": it.get("url"),
-            "score": it.get("score"),
-            "matched": it.get("matched", []),
-            "flags": it.get("flags", []),
             "description": it.get("description", ""),
         }
         for it in items

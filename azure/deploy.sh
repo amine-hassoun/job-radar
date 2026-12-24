@@ -24,7 +24,6 @@ echo "==> Uploading the code"
 BUILD="$(mktemp -d)"
 cp function/* "$BUILD/"
 cp ../gcp/function/main.py "$BUILD/core.py"
-cp ../infra/lambda/src/scoring.py ../infra/lambda/src/profile.json "$BUILD/"
 (cd "$BUILD" && zip -q app.zip ./*)
 az functionapp deployment source config-zip -g job-radar -n "$APP" --src "$BUILD/app.zip" --build-remote true -o none
 

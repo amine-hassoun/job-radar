@@ -1,17 +1,5 @@
 """Makes Azure Table storage look like the small part of Firestore that core.py uses."""
-import json
 from types import SimpleNamespace
-
-
-def encode(job):  # a table cell cannot hold a list
-    return {k: json.dumps(v) if isinstance(v, list) else v for k, v in job.items()}
-
-
-def decode(entity):
-    job = dict(entity)
-    for key in ("matched", "flags"):
-        job[key] = json.loads(job.get(key, "[]"))
-    return job
 
 
 class Snapshot:
@@ -29,10 +17,10 @@ class Document:
     def get(self):
         found = list(self.client.query_entities(
             "PartitionKey eq 'job' and RowKey eq @id", parameters={"id": self.id}))
-        return Snapshot(self.id, decode(found[0]) if found else None)
+        return Snapshot(self.id, dict(found[0]) if found else None)
 
     def set(self, job):
-        self.client.upsert_entity({"PartitionKey": "job", "RowKey": self.id, **encode(job)})
+        self.client.upsert_entity({"PartitionKey": "job", "RowKey": self.id, **job})
 
     update = set  # upsert merges, so a partial update keeps the other cells
 
@@ -48,10 +36,10 @@ class Table:
         return Document(self.client, key)
 
     def all(self):
-        return [Snapshot(e["RowKey"], decode(e)) for e in self.client.list_entities()]
+        return [Snapshot(e["RowKey"], dict(e)) for e in self.client.list_entities()]
 
     def order_by(self, field, direction=None):
-        ranked = sorted(self.all(), key=lambda s: -s.data[field])  # one user: sorting here is enough
+        ranked = sorted(self.all(), key=lambda s: s.data[field], reverse=True)  # one user: sorting here is enough
         return SimpleNamespace(limit=lambda n: SimpleNamespace(stream=lambda: ranked[:n]))
 
     def where(self, field, _, value):

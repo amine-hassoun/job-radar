@@ -20,7 +20,7 @@ async function post(body) {
 }
 
 // Local mirror of server state, so buttons render instantly without a request:
-//   captured: { jobId: score }   jobs stored on the server (rebuilt by sync)
+//   captured: { jobId: true }   jobs stored on the server (rebuilt by sync)
 //   deleted:  { jobId: timestamp } jobs I deleted after applying (record mode skips them for 60 days)
 async function bumpStats(result) {
   const { stats = { stored: 0, duplicates: 0, errors: 0 } } = await chrome.storage.local.get('stats');
@@ -37,7 +37,7 @@ async function sendJob(job) {
   await bumpStats(result);
   if (result.status === 200 && (result.body.stored || result.body.duplicates)) {
     const { captured = {} } = await chrome.storage.local.get('captured');
-    captured[job.jobId] = result.body.scores?.[0] ?? captured[job.jobId] ?? 0;
+    captured[job.jobId] = true;
     await chrome.storage.local.set({ captured });
   }
   return result;
@@ -58,7 +58,7 @@ async function sync() {
   const result = await post({ action: 'list' });
   if (result.status === 200) {
     const captured = {};
-    for (const job of result.body.jobs) captured[job.jobId] = job.score;
+    for (const job of result.body.jobs) captured[job.jobId] = true;
     await chrome.storage.local.set({ captured, lastSync: Date.now() });
     if (!result.body.more) await dropAi((id) => !(id in captured));
   }

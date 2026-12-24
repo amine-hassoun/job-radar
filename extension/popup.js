@@ -25,7 +25,7 @@ function summarize({ status, body, error }) {
   if (status === 0) return `❌ Network error: ${error}`;
   if (status === 401) return '❌ Server rejected the key (check config.js)';
   if (status !== 200) return `❌ Server error (${status})`;
-  if (body.stored) return `✅ Saved · score ${body.scores?.[0] ?? '?'}`;
+  if (body.stored) return '✅ Saved';
   if (body.duplicates) return '↺ Already captured';
   return '⚠️ Server rejected the posting (failed validation)';
 }
@@ -73,10 +73,6 @@ function render(jobs, more = false) {
     check.type = 'checkbox';
     check.value = job.jobId;
 
-    const score = document.createElement('span');
-    score.className = 'score';
-    score.textContent = job.score;
-
     const text = document.createElement('div');
     const title = document.createElement('a');
     title.href = job.url;
@@ -85,16 +81,10 @@ function render(jobs, more = false) {
     title.textContent = `${job.title} — ${job.company}`;
     const meta = document.createElement('div');
     meta.className = 'meta';
-    meta.textContent = [job.location, (job.matched || []).slice(0, 5).join(', ')].filter(Boolean).join(' · ');
+    meta.textContent = job.location || '';
     text.append(title, meta);
-    if (job.flags?.length) {
-      const flags = document.createElement('div');
-      flags.className = 'meta flag';
-      flags.textContent = `⚠ ${job.flags.join(', ')}`;
-      text.appendChild(flags);
-    }
 
-    row.append(check, score, text);
+    row.append(check, text);
     box.appendChild(row);
   }
 }
@@ -116,17 +106,15 @@ $('all').addEventListener('change', () => {
 
 // ---- copy job list ----
 function toPrompt(jobs) {
-  const head = `Write a tailored cover letter for each of the ${jobs.length} job(s) below (job-radar captures, best fit first).\n\n`;
+  const head = `Write a tailored cover letter for each of the ${jobs.length} job(s) below (job-radar captures, newest first).\n\n`;
   const blocks = jobs.map((j, i) =>
     [
       `## ${i + 1}. ${j.title} — ${j.company}`,
-      `Location: ${j.location || 'n/a'} | Fit score: ${j.score}/100 | Matched: ${(j.matched || []).join(', ') || '-'}`,
-      j.flags?.length ? `Flags: ${j.flags.join(', ')}` : null,
+      `Location: ${j.location || 'n/a'}`,
       `URL: ${j.url}`,
       '',
       (j.description || '').trim(),
     ]
-      .filter((line) => line !== null)
       .join('\n')
   );
   return head + blocks.join('\n\n---\n\n');

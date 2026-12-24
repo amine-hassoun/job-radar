@@ -71,7 +71,7 @@ for a in ingest digest; do
   if [ "$st" = OK ] || [ "$st" = INSUFFICIENT_DATA ]; then ok "alarm $a-errors is $st"; else bad "alarm $a-errors" "$st"; fi
 done
 
-section "6. Ingest endpoint (auth, validation, scoring, dedupe)"
+section "6. Ingest endpoint (auth, validation, dedupe)"
 check "no key -> 401"        401 "$(code -X POST "$URL" -d '{}')"
 check "wrong key -> 401"     401 "$(code -X POST "$URL" -H 'x-job-radar-key: wrong' -d '{}')"
 check "bad JSON -> 400"      400 "$(code -X POST "$URL" -H "x-job-radar-key: $KEY" -d 'not json')"
@@ -79,15 +79,13 @@ check "empty batch -> 400"   400 "$(code -X POST "$URL" -H "x-job-radar-key: $KE
 check "short description is rejected" "[0]" "$(curl -s -X POST "$URL" -H 'Content-Type: application/json' \
   -H "x-job-radar-key: $KEY" -d '{"jobs":[{"jobId":"9999999990","title":"x","company":"y","description":"short"}]}' | jget '["rejected"]')"
 
-LOW='{"jobs":[{"jobId":"9999999991","title":"Verification Test Posting","company":"TestCo","location":"Nowhere","description":"Synthetic posting used only to verify the ingest endpoint end to end. It mentions nothing relevant, so it must score very low and never reach the digest email. Lorem ipsum dolor sit amet."}]}'
+LOW='{"jobs":[{"jobId":"9999999991","title":"Verification Test Posting","company":"TestCo","location":"Nowhere","description":"Synthetic posting used only to verify the ingest endpoint end to end. Lorem ipsum dolor sit amet."}]}'
 HIGH='{"jobs":[{"jobId":"9999999992","title":"DevOps Engineer","company":"TestCo","location":"Remote, Europe","description":"Synthetic posting. Own our AWS platform: Terraform modules, Kubernetes with Helm, GitHub Actions CI/CD pipelines, Docker, Prometheus and Grafana observability, Linux and Python automation. Fully remote across Europe."}]}'
 post() { curl -s -X POST "$URL" -H 'Content-Type: application/json' -H "x-job-radar-key: $KEY" -d "$1"; }
 
-R=$(post "$LOW");  check "irrelevant job stored" 1 "$(echo "$R" | jget '["stored"]')"
-S=$(echo "$R" | jget '["scores"][0]'); [ "${S:-99}" -lt 45 ] && ok "irrelevant job scores low ($S < 45)" || bad "irrelevant job score" "$S"
+R=$(post "$LOW");  check "first test job stored" 1 "$(echo "$R" | jget '["stored"]')"
 R=$(post "$LOW");  check "same job again is a duplicate" 1 "$(echo "$R" | jget '["duplicates"]')"
-R=$(post "$HIGH"); check "relevant job stored" 1 "$(echo "$R" | jget '["stored"]')"
-S=$(echo "$R" | jget '["scores"][0]'); [ "${S:-0}" -ge 45 ] && ok "relevant job scores high ($S >= 45)" || bad "relevant job score" "$S"
+R=$(post "$HIGH"); check "second test job stored" 1 "$(echo "$R" | jget '["stored"]')"
 
 section "6b. Extension API (list / export / delete)"
 api() { curl -s -X POST "$URL" -H 'Content-Type: application/json' -H "x-job-radar-key: $KEY" -d "$1"; }
@@ -95,8 +93,8 @@ sleep 5   # GSI propagation is eventually consistent
 check "list with a wrong key -> 401" 401 "$(code -X POST "$URL" -H 'x-job-radar-key: wrong' -d '{"action":"list"}')"
 check "unknown action -> 400" 400 "$(code -X POST "$URL" -H "x-job-radar-key: $KEY" -d '{"action":"nope"}')"
 LIST=$(api '{"action":"list"}')
-echo "$LIST" | grep -q '"jobId": "9999999992"' && ok "list includes the relevant test job" || bad "list missing the relevant test job"
-echo "$LIST" | grep -q '"jobId": "9999999991"' && ok "list includes the low-score test job" || bad "list missing the low-score test job"
+echo "$LIST" | grep -q '"jobId": "9999999992"' && ok "list includes the second test job" || bad "list missing the second test job"
+echo "$LIST" | grep -q '"jobId": "9999999991"' && ok "list includes the first test job" || bad "list missing the first test job"
 api '{"action":"export","job_ids":["9999999992"]}' | grep -q 'Synthetic posting' && ok "export returns the full description" || bad "export did not return the description"
 check "export of an unknown id returns nothing" "[]" "$(api '{"action":"export","job_ids":["1234567890"]}' | jget '["jobs"]')"
 
