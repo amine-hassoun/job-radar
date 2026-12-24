@@ -42,9 +42,6 @@ class Table:
         ranked = sorted(self.all(), key=lambda s: s.data[field], reverse=True)  # one user: sorting here is enough
         return SimpleNamespace(limit=lambda n: SimpleNamespace(stream=lambda: ranked[:n]))
 
-    def where(self, field, _, value):
-        return SimpleNamespace(stream=lambda: [s for s in self.all() if s.data.get(field) == value])
-
     def purge(self, now):
         for snapshot in self.all():
             if snapshot.data["expires_at"] < now:

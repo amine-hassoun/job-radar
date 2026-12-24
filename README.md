@@ -32,7 +32,7 @@ In the extension, open **✨ AI powered**, then **Setup**: enter your key, pick 
 
 ## Option 2: in your own cloud (for technical users)
 
-Adds a daily email with the jobs you captured.
+Keeps your jobs in your own cloud account instead of one browser.
 
 | Cloud | Cost | Setup |
 |---|---|---|

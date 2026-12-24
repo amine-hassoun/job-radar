@@ -1,5 +1,5 @@
 # PROVISIONED on purpose: DynamoDB's 25 WCU / 25 RCU Always Free allowance is ONE pool shared
-# by every table in the account/region. This project uses 4 RCU / 6 WCU (table 2/4 + two indexes at 1/1).
+# by every table in the account/region. This project uses 3 RCU / 5 WCU (table 2/4 + one index at 1/1).
 resource "aws_dynamodb_table" "jobs" {
   name           = "job-radar-jobs"
   billing_mode   = "PROVISIONED"
@@ -14,11 +14,6 @@ resource "aws_dynamodb_table" "jobs" {
 
   # Only needed because the index below keys on them.
   attribute {
-    name = "digest_pk"
-    type = "S"
-  }
-
-  attribute {
     name = "captured_pk"
     type = "S"
   }
@@ -28,20 +23,7 @@ resource "aws_dynamodb_table" "jobs" {
     type = "S"
   }
 
-  # Sparse index: items only appear here while they carry digest_pk = "PENDING"
-  # (not yet emailed). The digest reads this tiny index
-  # instead of scanning the table, which keeps RCU use near zero.
-  global_secondary_index {
-    name               = "pending-index"
-    hash_key           = "digest_pk"
-    range_key          = "ingested_at"
-    projection_type    = "INCLUDE"
-    non_key_attributes = ["title", "company", "location", "url", "source"]
-    read_capacity      = 1
-    write_capacity     = 1
-  }
-
-  # Second sparse index: captured jobs (captured_pk = "CAPTURED"), sorted by capture time.
+  # Sparse index: captured jobs (captured_pk = "CAPTURED"), sorted by capture time.
   # Powers the extension's list / "Captured" button state; the item disappears from it when deleted.
   # Small projection on purpose: descriptions are fetched on demand with BatchGetItem.
   global_secondary_index {

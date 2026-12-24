@@ -4,7 +4,7 @@
 
 A personal, serverless job-search pipeline that costs **$0/month**.
 
-It captures the LinkedIn postings I open, and emails me one ranked digest each morning. A Chrome extension puts a **Capture** button on every posting and lets me copy them, with their full descriptions, straight into a chat to write cover letters.
+It captures the LinkedIn postings I open. A Chrome extension puts a **Capture** button on every posting and lets me copy them, with their full descriptions, straight into a chat to write cover letters.
 
 No servers, no LLM calls, no paid AWS services. Everything runs on the AWS Always Free tier and is defined in Terraform.
 
@@ -29,7 +29,7 @@ Works on macOS, Linux and Windows through WSL. You need an AWS account (a person
 ```bash
 aws configure                                   # once, if the AWS CLI is not logged in yet
 git clone https://github.com/amine-hassoun/job-radar.git && cd job-radar
-./scripts/quickstart.sh you@example.com         # your email: where the daily digest goes
+./scripts/quickstart.sh you@example.com         # your email: where error alerts go
 ```
 
 Then the one step a script cannot do: open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the `extension/` folder (the script prints its exact path; under WSL it prints the Windows path).
@@ -41,7 +41,7 @@ That is all. The script takes a few minutes and:
 | 1 | Checks that `aws`, `terraform` and `openssl` are installed and that your AWS credentials and region work. |
 | 2 | Tells you exactly what it will create and asks before doing anything (`--yes` skips the question). |
 | 3 | Creates the shared secret in SSM Parameter Store. It never enters Terraform state. |
-| 4 | Deploys everything with Terraform: 2 Lambda functions, 1 DynamoDB table, 1 schedule, 1 SNS topic, 2 alarms. |
+| 4 | Deploys everything with Terraform: 1 Lambda function, 1 DynamoDB table, 1 SNS topic, 1 alarm. |
 | 5 | Writes `extension/config.js` with your endpoint and secret, and points `manifest.json` at your region. |
 | 6 | Waits for you to click the confirmation link AWS emails you. |
 
@@ -49,7 +49,6 @@ When it finishes you have:
 
 - a **Capture** button next to Save on every LinkedIn job (after you load the extension);
 - your captured jobs in the extension popup;
-- a digest at 05:30 UTC on days with new matches.
 
 Good to know:
 
@@ -57,7 +56,7 @@ Good to know:
 - **Region:** the one your AWS CLI is set to (override with `export AWS_REGION=...`).
 - **State:** Terraform state stays in `infra/` on your machine. Keep that folder; the [full tutorial](#full-tutorial-step-by-step) shows how to move state to S3.
 - **Re-running is safe:** an existing secret is kept and Terraform only applies what changed.
-- **Permissions:** your AWS user needs to create Lambda, DynamoDB, IAM roles, SNS, EventBridge, CloudWatch and SSM resources. On a personal account, `AdministratorAccess` is the simplest.
+- **Permissions:** your AWS user needs to create Lambda, DynamoDB, IAM roles, SNS, CloudWatch and SSM resources. On a personal account, `AdministratorAccess` is the simplest.
 - **Check it:** `./scripts/verify.sh` runs end-to-end checks (it needs Python only for its small helpers).
 - **Remove it:** see [Tear it all down](#12-tear-it-all-down).
 
@@ -67,7 +66,6 @@ Good to know:
 |---|---|
 | **Capture a LinkedIn posting** | A **Capture** button appears next to Save on every job. One click stores the title, company, location and full description. It becomes **Captured ✓**, or **Applied ✓** once removed. |
 | **Record mode** | Optional toggle: every posting I open is captured automatically. It never navigates or scrolls for me; the only thing it clicks is the description's "… more" link, to read the full text. |
-| **Daily email digest** | The jobs captured since the last email, newest first, with links. |
 | **Search LinkedIn jobs** | Opens a LinkedIn job search in a new tab, built from my preferences (⚙): titles, workplace, level, location, age in hours. |
 | **Job list in the popup** | Every captured job, newest first. |
 | **Copy job list** | Copies the checked jobs (or all listed) with full descriptions as one ready-to-paste prompt for cover-letter writing. |
@@ -83,11 +81,8 @@ flowchart LR
   end
   EXT -- "POST + x-job-radar-key" --> URL["Lambda Function URL"]
   URL --> ING["job-radar-ingest<br/>ingest + list / export / delete API"]
-  EB2["EventBridge 05:30 UTC"] --> DIG["job-radar-digest"]
   ING --> DDB[("DynamoDB job-radar-jobs<br/>2 sparse indexes")]
-  DIG -- "Query pending-index" --> DDB
-  DIG --> SNS["SNS topic"] --> MAIL["Email"]
-  CW["CloudWatch Errors alarms"] --> SNS
+  CW["CloudWatch Errors alarm"] --> SNS["SNS topic"] --> MAIL["Email"]
   ING -. "reads secret" .-> SSM["SSM Parameter Store"]
 ```
 
@@ -95,9 +90,8 @@ flowchart LR
 |---|---|---|
 | Chrome extension | `extension/` | Manifest V3. Content script (button, record mode), service worker (all network calls), popup (search link, list, copy, delete). |
 | `job-radar-ingest` | `infra/lambda/src/ingest.py` | One Function URL, shared-secret auth. Stores captures and serves the list / export / delete actions. |
-| `job-radar-digest` | `infra/lambda/src/digest.py` | Daily email of the best unsent matches. |
-| DynamoDB | `infra/database.tf` | One table, two sparse indexes, TTL. |
-| Terraform | `infra/*.tf` | Everything above, plus IAM, schedules, SNS and alarms. |
+| DynamoDB | `infra/database.tf` | One table, one sparse index, TTL. |
+| Terraform | `infra/*.tf` | Everything above, plus IAM, SNS and the alarm. |
 
 ## How it works
 
@@ -105,8 +99,7 @@ flowchart LR
 
 1. **Arrival.** I click Capture on LinkedIn, or record mode does it (extension → Function URL → `ingest`).
 3. **Storage.** The job is written with a conditional put (`attribute_not_exists(job_id)`), which makes every write idempotent: re-capturing a known job is a no-op.
-4. **Indexing.** Two *sparse* indexes pick up the items that matter (see below).
-5. **Digest.** At 05:30 UTC `digest` queries the pending index, emails the best 25, then marks those jobs as notified.
+4. **Indexing.** A *sparse* index holds the captured jobs (see below).
 6. **Reading.** The popup lists, exports and deletes through the same Function URL.
 7. **Expiry.** A DynamoDB TTL removes everything after 30 days.
 
@@ -119,16 +112,13 @@ One DynamoDB table, `job-radar-jobs`, key `job_id` = `<source>#<external id>` (f
 | `title`, `company`, `location`, `url`, `source` | The posting |
 | `description` | Full text, up to 12,000 characters |
 | `ingested_at`, `expires_at` | Timestamp and TTL (30 days) |
-| `digest_pk` | `PENDING` while the job awaits the digest, removed once it has been emailed |
 | `captured_pk` | `CAPTURED`: puts the job in the popup list |
-| `notified_at` | Set when emailed |
 
 | Index | Key | Used by |
 |---|---|---|
-| `pending-index` | `digest_pk` + `ingested_at` | The digest: reads only unsent matches |
 | `captured-index` | `captured_pk` + `ingested_at` | The popup list, newest first |
 
-Both are **sparse**: an item only appears in an index while it carries that attribute, so each query reads a handful of small entries instead of scanning the table. That matters because the table has only 2 provisioned read units.
+It is **sparse**: an item only appears in it while it carries `captured_pk`, so a query never scans the table.
 
 ### The API
 
@@ -159,20 +149,6 @@ curl -s -X POST "$INGEST_URL" -H 'Content-Type: application/json' \
 - **Bulk actions.** The popup lists the newest 200 jobs, and the popup says "more below" when there are more. The API accepts at most 100 ids per request and every delete spends write units from a tiny provisioned budget, so deleting runs in batches of 25. If a batch fails, the earlier batches stay deleted and the popup reports how far it got.
 - **Safe rendering.** Job titles come from the web, so the popup builds its lists with DOM APIs and `textContent`, never `innerHTML`.
 
-### The digest
-
-```
-Subject: Job Radar: 3 new job(s)
-
-3 new job match(es), best first.
-
- 91 · Platform Engineer — Acme (Worldwide)
-      terraform, kubernetes, aws, github actions, ci/cd, docker
-      https://www.linkedin.com/jobs/view/...
-```
-
-The digest publishes first and marks jobs second: a failure in between can repeat a job tomorrow, but can never lose one.
-
 ## Repository layout
 
 ```
@@ -187,11 +163,11 @@ job-radar/
 ├── infra/                     Terraform
 │   ├── backend.tf providers.tf versions.tf variables.tf
 │   ├── common.tf              Shared zip, assume-role policy
-│   ├── database.tf            Table, two sparse indexes, TTL
-│   ├── ingest.tf digest.tf            One file per Lambda (role, function, schedule)
+│   ├── database.tf            Table, one sparse index, TTL
+│   ├── ingest.tf              The Lambda (role, function, URL)
 │   ├── monitoring.tf          Error alarms
-│   └── lambda/src/            Python source of both functions
-│       ├── ingest.py digest.py
+│   └── lambda/src/            Python source of the function
+│       ├── ingest.py
 │       ├── store.py
 ├── scripts/                   quickstart.sh, verify.sh, reset_data.py, backfill_captured.sh
 ├── tests/                     pytest + moto
@@ -205,12 +181,11 @@ No service here bills by the hour, and each one stays inside its permanent free 
 
 | Service | Use | Free allowance |
 |---|---|---|
-| Lambda | 2 functions, tiny memory, a few dozen invocations a day | 1M requests and 400,000 GB-seconds a month, always free |
+| Lambda | 1 function, tiny memory, a few dozen invocations a day | 1M requests and 400,000 GB-seconds a month, always free |
 | Lambda Function URL | The extension's endpoint | No charge |
-| DynamoDB, **provisioned** | Table 2 RCU / 4 WCU, two indexes at 1/1 each, 4 / 6 in total | 25 RCU / 25 WCU and 25 GB, shared by every table in the account and region |
-| EventBridge | 1 scheduled rule | Scheduled rules are free |
-| CloudWatch | 2 alarms, 14-day log retention | 10 alarms and 5 GB of logs |
-| SNS | One email a day | 1,000 email notifications a month |
+| DynamoDB, **provisioned** | Table 2 RCU / 4 WCU, one index at 1/1, 3 / 5 in total | 25 RCU / 25 WCU and 25 GB, shared by every table in the account and region |
+| CloudWatch | 1 alarm, 14-day log retention | 10 alarms and 5 GB of logs |
+| SNS | Error alerts only | 1,000 email notifications a month |
 | SSM Parameter Store | 1 standard parameter | Free |
 | S3 | Terraform state | A few KB: well under a cent |
 
@@ -219,7 +194,7 @@ Deliberately **not** used, because they bill hourly with no free tier: NAT Gatew
 ## Security decisions
 
 - **Auth.** The Function URL uses `AuthType NONE` (which needs *two* resource-policy statements: `lambda:InvokeFunctionUrl` and `lambda:InvokeFunction`) and is protected by a shared secret held in SSM Parameter Store as a `SecureString` and compared in constant time. The secret never enters Terraform state.
-- **Least privilege.** One IAM role per function, each limited to the exact actions and resource ARNs it uses. The digest cannot create jobs or read the secret.
+- **Least privilege.** One IAM role per function, each limited to the exact actions and resource ARNs it uses.
 - **Narrow API.** Numeric ID validation, batch limits, and keys built server-side.
 - **No VPC on purpose.** The functions have nothing private to reach, and internet egress from a VPC needs a NAT Gateway, which is not free.
 - **Cost guards.** CI fails on any NAT Gateway, load balancer, EC2/RDS/EKS resource, `PAY_PER_REQUEST` table or `vpc_config`. An optional IAM deny policy (below) blocks creating those resources at all.
@@ -333,7 +308,7 @@ terraform init
 terraform plan -out tfplan
 ```
 
-Read the plan. For a fresh account it should end with about **19 to add, 0 to change, 0 to destroy**, and no NAT Gateway, load balancer or instance. Then:
+Read the plan. For a fresh account it should end with about **about 12 to add, 0 to change, 0 to destroy**, and no NAT Gateway, load balancer or instance. Then:
 
 ```bash
 terraform apply tfplan
@@ -343,7 +318,7 @@ Expected outputs: `ingest_url`, `jobs_table_name`, `sns_topic_arn`. (`aws_region
 
 ### 6. Confirm the email subscription
 
-AWS emails you a confirmation link. **Click it**, or neither the digest nor the error alarms will reach you.
+AWS emails you a confirmation link. **Click it**, or the error alerts won't reach you.
 
 ```bash
 aws sns list-subscriptions-by-topic --topic-arn "$(terraform output -raw sns_topic_arn)" \
@@ -352,13 +327,7 @@ aws sns list-subscriptions-by-topic --topic-arn "$(terraform output -raw sns_top
 
 ### 7. First run
 
-Capture a job with the extension (next step), then send the digest by hand:
-
-```bash
-aws lambda invoke --function-name job-radar-digest /dev/stdout
-```
-
-Expect `{"sent": 1}`. The email arrives a few minutes later.
+Capture a job with the extension (next step), then click the extension icon: it appears in the list.
 
 ### 8. Install the extension
 
@@ -388,7 +357,7 @@ pytest tests -q            # 50 passed
 ./scripts/verify.sh        # end-to-end checks against your AWS account
 ```
 
-`verify.sh` checks drift, indexes, the capacity pool, function settings, the subscription, schedules, alarms, the API (auth, validation, scoring, duplicates, list, export, delete) and a real digest email. It creates two synthetic jobs and deletes them at the end. Expect `RESULT: N passed, 0 failed`.
+`verify.sh` checks drift, indexes, the capacity pool, function settings, the subscription, the alarm, the API (auth, validation, scoring, duplicates, list, export, delete).
 
 ### 10. Turn on CI (optional)
 
@@ -416,7 +385,6 @@ aws s3 rb "s3://$BUCKET" --force
 | No Capture button | Open the console and filter by `job-radar`. You should see `content script loaded v...` and `button: beside the Save button`. No version means Chrome is loading an old copy: remove the extension and load the folder again. If LinkedIn changed its markup, adjust `structural()` and `findSaveButton()` in `content.js`. |
 | Popup shows "Server rejected the key" | `key` in `config.js` does not match the SSM parameter. |
 | Popup shows a network error | Wrong `endpoint`, or the region in `manifest.json` `host_permissions` does not match. |
-| No digest email | Subscription still `PendingConfirmation`; or nothing new was captured; or the digest already ran. Check logs: `aws logs tail /aws/lambda/job-radar-digest --since 24h`. |
 | `terraform apply` fails on capacity | Other tables in the account use the shared 25 RCU / 25 WCU pool. `verify.sh` prints the account-wide total. |
 
 ## Operations
@@ -433,7 +401,7 @@ After `reset_data.py`, clear the extension's cache: `chrome://extensions` → th
 
 ## Testing and CI
 
-`pytest` with `moto` (no AWS account needed) runs **26 tests** covering the API on all three clouds, the digest, validation and the setup scripts.
+`pytest` with `moto` (no AWS account needed) runs **26 tests** covering the API on all three clouds, validation and the setup scripts.
 
 CI (`.github/workflows/checks.yml`) runs on every push and pull request:
 
@@ -451,8 +419,6 @@ CI (`.github/workflows/checks.yml`) runs on every push and pull request:
 | Score once at write time | Reads never touch descriptions, so a tiny read budget is enough. |
 | Sparse indexes instead of scans | A scan would read every stored description. An index entry exists only while a job is unsent or listed. |
 | Provisioned DynamoDB | On-demand has no free tier. The shared 25 RCU / 25 WCU pool makes small fixed capacity free. |
-| One Lambda zip, two functions | They share `store.py`, with separate least-privilege roles. |
-| Publish, then mark, in the digest | At-least-once beats losing a match. |
 | Service worker owns the network | Content scripts are subject to the page's CORS; the worker is not. |
 | Overlay button, not inserted DOM | Inserting next to LinkedIn's Apply/Save row squeezed or overlapped its buttons, whatever the CSS. |
 

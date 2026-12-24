@@ -23,27 +23,17 @@ def aws():
         os.environ.update(
             AWS_DEFAULT_REGION="eu-west-3", AWS_ACCESS_KEY_ID="x", AWS_SECRET_ACCESS_KEY="x",
             TABLE_NAME="job-radar-jobs", SECRET_PARAM_NAME="/job-radar/ingest-shared-secret",
-            INDEX_NAME="pending-index",
         )
         ddb = boto3.client("dynamodb")
         ddb.create_table(
             TableName="job-radar-jobs",
             AttributeDefinitions=[
                 {"AttributeName": "job_id", "AttributeType": "S"},
-                {"AttributeName": "digest_pk", "AttributeType": "S"},
                 {"AttributeName": "captured_pk", "AttributeType": "S"},
                 {"AttributeName": "ingested_at", "AttributeType": "S"},
             ],
             KeySchema=[{"AttributeName": "job_id", "KeyType": "HASH"}],
             GlobalSecondaryIndexes=[{
-                "IndexName": "pending-index",
-                "KeySchema": [
-                    {"AttributeName": "digest_pk", "KeyType": "HASH"},
-                    {"AttributeName": "ingested_at", "KeyType": "RANGE"},
-                ],
-                "Projection": {"ProjectionType": "INCLUDE",
-                               "NonKeyAttributes": ["title", "company", "location", "url", "source"]},
-            }, {
                 "IndexName": "captured-index",
                 "KeySchema": [
                     {"AttributeName": "captured_pk", "KeyType": "HASH"},
@@ -56,10 +46,8 @@ def aws():
         )
         ssm = boto3.client("ssm")
         ssm.put_parameter(Name="/job-radar/ingest-shared-secret", Value="s3cret", Type="SecureString")
-        topic = boto3.client("sns").create_topic(Name="job-radar")["TopicArn"]
-        os.environ["TOPIC_ARN"] = topic
         mods = {}
-        for name in ("store", "ingest", "digest"):
+        for name in ("store", "ingest"):
             mod = importlib.import_module(name)
             mods[name] = importlib.reload(mod)
         yield type("Env", (), mods)

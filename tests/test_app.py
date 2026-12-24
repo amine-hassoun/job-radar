@@ -28,13 +28,6 @@ def test_ingest_rejects_short_description(aws):
     assert body["rejected"] == [0]
 
 
-# ---- digest ----
-def test_digest_sends_once_and_clears(aws):
-    aws.ingest.handler(event([job("1111111111"), job("2222222222", title="SRE")]), None)
-    assert aws.digest.handler({}, None)["sent"] == 2
-    assert aws.digest.handler({}, None)["sent"] == 0  # marked as notified, sparse index emptied
-
-
 # ---- extension API: list / export / delete ----
 def call(aws, body):
     out = aws.ingest.handler({"headers": {"x-job-radar-key": "s3cret"}, "body": json.dumps(body)}, None)

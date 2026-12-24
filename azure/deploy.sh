@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Run in Azure Cloud Shell (Bash):  ./azure/deploy.sh you@gmail.com
+# Run in Azure Cloud Shell (Bash):  ./azure/deploy.sh
 set -euo pipefail
 cd "$(dirname "$0")"
-EMAIL="${1:?Usage: ./azure/deploy.sh you@gmail.com}"
 export ARM_SUBSCRIPTION_ID="$(az account show --query id -o tsv)"
 
 echo "==> Creating the resources"
@@ -13,12 +12,8 @@ APP="$(terraform output -raw app_name)"
 setting() { az functionapp config appsettings list -g job-radar -n "$APP" --query "[?name=='$1'].value" -o tsv; }
 KEY="$(setting JOB_RADAR_KEY)"
 [ -n "$KEY" ] || KEY="$(openssl rand -hex 32)"
-PASS="$(setting SMTP_PASSWORD)"
-if [ -z "$PASS" ]; then
-  read -rsp "Paste your Gmail app password (hidden), then Enter: " PASS; echo
-fi
 az functionapp config appsettings set -g job-radar -n "$APP" -o none \
-  --settings "JOB_RADAR_KEY=$KEY" "SMTP_PASSWORD=${PASS// /}" "EMAIL=$EMAIL"
+  --settings "JOB_RADAR_KEY=$KEY"
 
 echo "==> Uploading the code"
 BUILD="$(mktemp -d)"

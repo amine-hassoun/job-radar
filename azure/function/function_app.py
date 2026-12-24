@@ -1,4 +1,4 @@
-"""job-radar on Azure. The API and digest are the Google Cloud code (core.py); only storage differs."""
+"""job-radar on Azure. The API is the Google Cloud code (core.py); only storage differs."""
 import os
 from datetime import datetime, timezone
 
@@ -31,6 +31,5 @@ def ingest(req: func.HttpRequest) -> func.HttpResponse:
 
 
 @app.timer_trigger(schedule="0 30 5 * * *", arg_name="timer")  # daily, 05:30 UTC
-def digest(timer: func.TimerRequest) -> None:
+def cleanup(timer: func.TimerRequest) -> None:
     table.purge(datetime.now(timezone.utc))  # Table storage has no automatic expiry
-    core.digest(None)

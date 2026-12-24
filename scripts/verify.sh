@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # End-to-end verification of the deployed job-radar stack.
-# Read-only except two synthetic test items (deleted at the end) and ONE real digest email.
+# Read-only except two synthetic test items (deleted at the end).
 # Usage: AWS_PROFILE=<terraform user> ./scripts/verify.sh
 set -uo pipefail
 export AWS_PAGER=""
@@ -30,8 +30,6 @@ check "no drift (plan exit code 0)" 0 "$rc"
 
 section "2. DynamoDB"
 check "table ACTIVE" ACTIVE "$(aws dynamodb describe-table --table-name $TABLE --query Table.TableStatus --output text)"
-check "pending-index ACTIVE" ACTIVE "$(aws dynamodb describe-table --table-name $TABLE \
-  --query 'Table.GlobalSecondaryIndexes[?IndexName==`pending-index`]|[0].IndexStatus' --output text)"
 check "captured-index ACTIVE" ACTIVE "$(aws dynamodb describe-table --table-name $TABLE \
   --query 'Table.GlobalSecondaryIndexes[?IndexName==`captured-index`]|[0].IndexStatus' --output text)"
 check "TTL enabled" ENABLED "$(aws dynamodb describe-time-to-live --table-name $TABLE \
@@ -53,7 +51,7 @@ if [ "${R:-99}" -le 25 ] && [ "${W:-99}" -le 25 ]; then ok "Always Free pool: $R
 else bad "DynamoDB pool over the Always Free limit" "$R RCU / $W WCU"; fi
 
 section "3. Lambda functions"
-for f in ingest digest; do
+for f in ingest; do
   got=$(aws lambda get-function-configuration --function-name "job-radar-$f" \
         --query '[Runtime,Handler,VpcConfig.VpcId||`none`]' --output text 2>&1)
   check "$f: python3.13, $f.handler, not in a VPC" "$(printf 'python3.13\t%s.handler\tnone' "$f")" "$got"
@@ -64,9 +62,8 @@ SUB=$(aws sns list-subscriptions-by-topic --topic-arn "$TOPIC" --query 'Subscrip
 if [[ "$SUB" == arn:aws:sns:* ]]; then ok "email subscription confirmed"
 else bad "email subscription" "$SUB (click the confirmation link in your inbox)"; fi
 
-section "5. Schedules and alarms"
-check "digest rule ENABLED" ENABLED "$(aws events describe-rule --name job-radar-digest-daily --query State --output text)"
-for a in ingest digest; do
+section "5. Alarms"
+for a in ingest; do
   st=$(aws cloudwatch describe-alarms --alarm-names "job-radar-$a-errors" --query 'MetricAlarms[0].StateValue' --output text)
   if [ "$st" = OK ] || [ "$st" = INSUFFICIENT_DATA ]; then ok "alarm $a-errors is $st"; else bad "alarm $a-errors" "$st"; fi
 done
@@ -98,22 +95,11 @@ echo "$LIST" | grep -q '"jobId": "9999999991"' && ok "list includes the first te
 api '{"action":"export","job_ids":["9999999992"]}' | grep -q 'Synthetic posting' && ok "export returns the full description" || bad "export did not return the description"
 check "export of an unknown id returns nothing" "[]" "$(api '{"action":"export","job_ids":["1234567890"]}' | jget '["jobs"]')"
 
-section "7. Digest end to end (sends ONE real email containing the synthetic job)"
-sleep 5   # GSI propagation is eventually consistent
-FE=$(aws lambda invoke --function-name job-radar-digest /tmp/jr_digest.json --query FunctionError --output text)
-check "digest ran without FunctionError" None "$FE"
-SENT=$(jget '["sent"]' </tmp/jr_digest.json)
-[ "${SENT:-0}" -ge 1 ] && ok "digest published $SENT item(s): check your inbox for 'TestCo'" || bad "digest sent nothing" "$SENT"
-sleep 5
-PEND=$(aws dynamodb query --table-name $TABLE --index-name pending-index --key-condition-expression 'digest_pk = :p' \
-       --expression-attribute-values '{":p":{"S":"PENDING"}}' --select COUNT --query Count --output text)
-check "pending index empty after digest (re-run is a no-op)" 0 "$PEND"
-
-section "8. Data"
+section "7. Data"
 n=$(aws dynamodb scan --table-name $TABLE --select COUNT --query Count --output text)
 info "items stored: $n"
 
-section "9. Cleanup (through the delete action, which tests it too)"
+section "8. Cleanup (through the delete action, which tests it too)"
 check "delete removes both synthetic jobs" 2 "$(api '{"action":"delete","job_ids":["9999999991","9999999992"]}' | jget '["deleted"]')"
 sleep 5
 api '{"action":"list"}' | grep -qE '"jobId": "99999999(91|92)"' && bad "deleted jobs still listed" || ok "deleted jobs no longer listed"
