@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Job Radar Capture",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Capture the LinkedIn job postings I'm viewing, to keep them in one list.",
   "action": {
     "default_popup": "popup.html"
@@ -15,7 +15,7 @@
     "service_worker": "background.js"
   },
   "host_permissions": [
-    "https://*.lambda-url.eu-west-3.on.aws/*",
+    "https://*.on.aws/*",
     "https://*.run.app/*",
     "https://*.azurewebsites.net/*",
     "https://api.anthropic.com/*",

@@ -45,7 +45,7 @@
     <div id="tab-jobs">
     <div class="row">
       <button id="search" title="Opens a LinkedIn job search built from your preferences">Search LinkedIn jobs</button>
-      <button id="gear" title="Search preferences" aria-label="Search preferences">⚙</button>
+      <button id="gear" title="Settings" aria-label="Settings">⚙</button>
     </div>
     <div id="settings" hidden>
       <label class="field">Job titles (one per line)<textarea id="titles" rows="6"></textarea></label>
@@ -64,6 +64,14 @@
       <label class="field">Posted in the past (hours)<input id="hours" type="number" min="1" /></label>
       <label class="field">Extra words (optional)<input id="extra" placeholder="with visa sponsorship" /></label>
       <div id="preview"></div>
+      <hr />
+      <strong>My cloud (optional)</strong>
+      <div class="meta">Leave empty to keep jobs in this browser. Saved jobs are not copied across.</div>
+      <label class="field">URL<input id="cloud-url" placeholder="https://…" /></label>
+      <label class="field">Key<input id="cloud-key" type="password" autocomplete="off" /></label>
+      <button id="cloud-connect">Test and connect</button>
+      <button id="cloud-off" hidden>Disconnect</button>
+      <div id="cloud-status" class="meta"></div>
     </div>
     <label><input type="checkbox" id="record" /> Record mode (auto-capture jobs I open)</label>
     <button id="capture" class="full" style="margin-top: 8px">Capture this job now</button>
@@ -115,6 +123,7 @@
     <script src="popup.js"></script>
     <script src="defaults.js"></script>
     <script src="search.js"></script>
+    <script src="cloud.js"></script>
     <script src="ai-ui.js"></script>
   </body>
 </html>

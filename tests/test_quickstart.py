@@ -74,8 +74,6 @@ def test_fresh_install_end_to_end(repo):
     assert not (repo / "infra/backend.tf").exists() and (repo / "infra/backend.tf.disabled").exists()
     cfg = (repo / "extension/config.js").read_text()
     assert 'endpoint: "https://abc123.lambda-url.us-east-1.on.aws/"' in cfg and "00112233445566778899aabbccddeeff" in cfg
-    manifest = (repo / "extension/manifest.json").read_text()
-    assert "lambda-url.us-east-1.on.aws" in manifest and "eu-west-3" not in manifest
     log = "\n".join(calls(repo))
     assert log.count("ssm put-parameter") == 1 and "terraform -chdir=infra apply -auto-approve" in log
     assert "lambda invoke" not in log
@@ -111,7 +109,6 @@ def test_region_from_environment_wins(repo):
     r = run(repo, "me@example.com", "--yes", AWS_REGION="eu-west-1")
     assert r.returncode == 0, r.stdout + r.stderr
     assert 'aws_region         = "eu-west-1"' in (repo / "infra/terraform.tfvars").read_text()
-    assert "lambda-url.eu-west-1.on.aws" in (repo / "extension/manifest.json").read_text()
 
 
 def test_old_terraform_is_rejected(repo):

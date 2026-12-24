@@ -23,7 +23,7 @@ chrome.storage.onChanged.addListener((changes) => changes.stats && renderStats(c
 // ---- capture the current job ----
 function summarize({ status, body, error }) {
   if (status === 0) return `❌ Network error: ${error}`;
-  if (status === 401) return '❌ Server rejected the key (check config.js)';
+  if (status === 401) return '❌ Server rejected the key (check it in ⚙ settings)';
   if (status !== 200) return `❌ Server error (${status})`;
   if (body.stored) return '✅ Saved';
   if (body.duplicates) return '↺ Already captured';
@@ -93,7 +93,7 @@ async function loadList() {
   note('Loading…');
   const res = await api({ action: 'list' });
   if (res.status !== 200) {
-    note(res.status === 401 ? '❌ Server rejected the key (check config.js)' : `❌ Could not load (${res.status || res.error})`);
+    note(res.status === 401 ? '❌ Server rejected the key (check it in ⚙ settings)' : `❌ Could not load (${res.status || res.error})`);
     return;
   }
   render(res.body.jobs, !!res.body.more);
