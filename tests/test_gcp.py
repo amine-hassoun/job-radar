@@ -42,9 +42,6 @@ class Jobs(dict):
         docs = sorted((Doc(self, k) for k in self), key=lambda d: d.to_dict()["expires_at"], reverse=True)
         return SimpleNamespace(limit=lambda n: SimpleNamespace(stream=lambda: docs[:n]))
 
-    def where(self, field, _, value):
-        return SimpleNamespace(stream=lambda: [Doc(self, k) for k, v in self.items() if v[field] == value])
-
 
 def call(body, key="k"):
     request = SimpleNamespace(headers={"x-job-radar-key": key}, get_json=lambda silent: body)
@@ -52,10 +49,9 @@ def call(body, key="k"):
     return status, json.loads(text)
 
 
-def test_api_and_digest(monkeypatch):
-    store, sent = Jobs(), []
+def test_api(monkeypatch):
+    store = Jobs()
     monkeypatch.setattr(gcp, "jobs", lambda: store)
-    monkeypatch.setattr(gcp, "send_email", lambda *a: sent.append(a))
     monkeypatch.setenv("JOB_RADAR_KEY", "k")
     job = {"jobId": "1111111111", "title": "DevOps Engineer", "company": "Co",
            "description": "Terraform, Kubernetes and AWS with CI/CD pipelines, remote. " * 3}
@@ -65,6 +61,4 @@ def test_api_and_digest(monkeypatch):
     assert call({"jobs": [job]})[1]["duplicates"] == 1
     assert call({"action": "list"})[1]["jobs"][0]["jobId"] == "1111111111"
     assert "Terraform" in call({"action": "export", "job_ids": ["1111111111"]})[1]["jobs"][0]["description"]
-    assert json.loads(gcp.digest(None)[0]) == {"sent": 1} and len(sent) == 1
-    assert json.loads(gcp.digest(None)[0]) == {"sent": 0}
     assert call({"action": "delete", "job_ids": ["1111111111"]})[1]["deleted"] == 1 and not store

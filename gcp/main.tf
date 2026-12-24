@@ -8,7 +8,6 @@ terraform {
 }
 
 variable "project_id" { type = string }
-variable "email" { type = string }
 variable "region" {
   type    = string
   default = "us-central1"
@@ -90,7 +89,7 @@ resource "google_artifact_registry_repository" "images" {
 
 # ---- identities: one per job, least privilege ----
 resource "google_service_account" "sa" {
-  for_each   = toset(["run", "build", "scheduler"])
+  for_each   = toset(["run", "build"])
   account_id = "job-radar-${each.key}"
 }
 
@@ -108,7 +107,7 @@ resource "google_project_iam_member" "database" {
 }
 
 resource "google_secret_manager_secret_iam_member" "read" {
-  for_each  = toset(["job-radar-key", "job-radar-smtp"])
+  for_each  = toset(["job-radar-key"])
   secret_id = each.key # created by deploy.sh, so the values never reach Terraform state
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:${google_service_account.sa["run"].email}"
@@ -128,12 +127,11 @@ resource "time_sleep" "iam" {
 locals {
   functions = {
     ingest = { JOB_RADAR_KEY = "job-radar-key" }
-    digest = { SMTP_PASSWORD = "job-radar-smtp" }
   }
 }
 
 resource "google_cloudfunctions2_function" "app" {
-  #checkov:skip=CKV_GCP_124:ingest is called from the browser, digest requires the scheduler identity
+  #checkov:skip=CKV_GCP_124:ingest is called from the browser
   for_each = local.functions
   name     = "job-radar-${each.key}"
   location = var.region
@@ -156,7 +154,6 @@ resource "google_cloudfunctions2_function" "app" {
     available_memory      = "256M"
     timeout_seconds       = 60
     max_instance_count    = 1 # caps what a flood of requests could cost
-    environment_variables = { EMAIL = var.email }
     dynamic "secret_environment_variables" {
       for_each = each.value
       content {
@@ -171,30 +168,13 @@ resource "google_cloudfunctions2_function" "app" {
   depends_on = [time_sleep.iam, google_firestore_database.db]
 }
 
-# The extension reaches ingest from the internet (guarded by the key). Only the scheduler reaches digest.
+# The extension reaches ingest from the internet, guarded by the key.
 resource "google_cloud_run_service_iam_member" "invoke" {
   #checkov:skip=CKV_GCP_102:ingest is public on purpose and checks a secret key
-  for_each = {
-    ingest = "allUsers"
-    digest = "serviceAccount:${google_service_account.sa["scheduler"].email}"
-  }
   location = var.region
-  service  = google_cloudfunctions2_function.app[each.key].name
+  service  = google_cloudfunctions2_function.app["ingest"].name
   role     = "roles/run.invoker"
-  member   = each.value
-}
-
-resource "google_cloud_scheduler_job" "digest" {
-  name      = "job-radar-digest-daily"
-  schedule  = "30 5 * * *"
-  time_zone = "Etc/UTC"
-  http_target {
-    http_method = "POST"
-    uri         = google_cloudfunctions2_function.app["digest"].service_config[0].uri
-    oidc_token {
-      service_account_email = google_service_account.sa["scheduler"].email
-    }
-  }
+  member   = "allUsers"
 }
 
 output "ingest_url" {

@@ -13,7 +13,6 @@ TABLE = DDB.Table(os.environ["TABLE_NAME"])
 
 TTL_SECONDS = 30 * 24 * 3600
 DESCRIPTION_MAX = 12000  # full text: it is what the cover letter is written from
-PENDING = "PENDING"  # value of the sparse-index key: present only while a job awaits the digest
 CAPTURED = "CAPTURED"  # captured-index partition: every captured job, listed until I delete it
 
 
@@ -28,7 +27,6 @@ def build_item(*, source, ext_id, title, company, location, description, url):
         "ingested_at": datetime.now(timezone.utc).isoformat(),
         "expires_at": int(time.time()) + TTL_SECONDS,
         "captured_pk": CAPTURED,
-        "digest_pk": PENDING,  # removed once it has been emailed
     }
     if location:
         item["location"] = location

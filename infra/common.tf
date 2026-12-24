@@ -5,7 +5,7 @@ locals {
   ssm_arn_prefix = "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter"
 }
 
-# One zip, two functions: they share store.py.
+# The ingest function's code, zipped.
 data "archive_file" "app" {
   type        = "zip"
   source_dir  = "${path.module}/lambda/src"

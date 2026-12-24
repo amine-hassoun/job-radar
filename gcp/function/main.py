@@ -1,16 +1,13 @@
-"""job-radar on Google Cloud: the same API and daily digest as the AWS version, backed by Firestore."""
+"""job-radar on Google Cloud: the same API as the AWS version, backed by Firestore."""
 import hmac
 import json
 import os
 import re
-import smtplib
 from datetime import datetime, timedelta, timezone
-from email.message import EmailMessage
 
 
 JOB_ID_RE = re.compile(r"^\d{5,20}$")
 KEEP = timedelta(days=30)
-MAX_ITEMS = 25  # jobs per daily email
 _db = None
 
 
@@ -54,7 +51,6 @@ def add(job):
         "title": title, "company": company, "location": location, "description": description,
         "url": f"https://www.linkedin.com/jobs/view/{job_id}/",
         "expires_at": now + KEEP,  # Firestore TTL deletes it after this
-        "pending": True,  # waiting for the email
     })
     return "stored"
 
@@ -95,26 +91,3 @@ def ingest(request):
             jobs().document(str(i)).delete()
         return reply(200, {"deleted": len(ids)})
     return reply(400, {"error": "unknown action"})
-
-
-def send_email(subject, text):
-    message = EmailMessage()
-    message["From"] = message["To"] = os.environ["EMAIL"]  # you email yourself
-    message["Subject"] = subject
-    message.set_content(text)
-    with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30) as server:
-        server.login(os.environ["EMAIL"], os.environ["SMTP_PASSWORD"])
-        server.send_message(message)
-
-
-def digest(request):
-    """Called once a day by Cloud Scheduler: email new captures, then mark them sent."""
-    found = sorted(jobs().where("pending", "==", True).stream(), key=lambda s: s.to_dict()["expires_at"], reverse=True)
-    found = found[: MAX_ITEMS]
-    if not found:
-        return reply(200, {"sent": 0})
-    lines = [f"{j['title']} — {j['company']}\n      {j['url']}" for j in (s.to_dict() for s in found)]
-    send_email(f"Job Radar: {len(found)} new job(s)", "\n\n".join(lines))
-    for s in found:  # send first, mark second: a failure can repeat a job but never lose one
-        jobs().document(s.id).update({"pending": False})
-    return reply(200, {"sent": len(found)})

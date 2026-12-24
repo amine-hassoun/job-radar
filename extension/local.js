@@ -1,5 +1,5 @@
 // Local mode: the same ingest / list / export / delete API as the cloud, kept in this browser.
-// Used when there is no config.js. No account, no server, no email digest.
+// Used when there is no config.js. No account, no server.
 const KEEP_MS = 30 * 24 * 60 * 60 * 1000; // captured jobs expire after 30 days, like the cloud version
 
 async function handleLocal(body) {

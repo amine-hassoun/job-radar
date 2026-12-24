@@ -17,7 +17,7 @@ for arg in "$@"; do
     *) echo "Usage: $0 you@example.com [--yes]"; exit 2 ;;
   esac
 done
-[ -n "$EMAIL" ] || { echo "Usage: $0 you@example.com [--yes]   (the address that receives the daily digest)"; exit 2; }
+[ -n "$EMAIL" ] || { echo "Usage: $0 you@example.com [--yes]   (the address that receives error alerts)"; exit 2; }
 
 say()  { printf '\n==> %s\n' "$*"; }
 fail() { echo "ERROR: $*" >&2; exit 1; }
@@ -44,8 +44,8 @@ echo "Account $ACCOUNT, region $REGION"
 
 cat <<MSG
 
-This will create, in account $ACCOUNT ($REGION): 2 Lambda functions, 1 DynamoDB table (provisioned,
-4 read / 6 write units), 1 EventBridge schedule, 1 SNS topic, 2 CloudWatch alarms and their IAM roles.
+This will create, in account $ACCOUNT ($REGION): 1 Lambda function, 1 DynamoDB table (provisioned,
+4 read / 6 write units), 1 SNS topic, 1 CloudWatch alarm and their IAM roles.
 Nothing here bills by the hour, so the expected cost is \$0/month. Terraform state stays local in infra/
 (see the README to move it to S3 later).
 MSG
@@ -107,9 +107,9 @@ for _ in $(seq 1 $(( ${QS_WAIT_SECONDS:-300} / POLL ))); do
   sleep "$POLL"
 done
 if [ "$CONFIRMED" -eq 1 ]; then
-  echo "Confirmed. The daily digest will reach you."
+  echo "Confirmed. Error alerts will reach you."
 else
-  echo "Not confirmed yet. Click the link when it arrives, or the digest and alarms won't reach you."
+  echo "Not confirmed yet. Click the link when it arrives, or error alerts won't reach you."
 fi
 
 EXT_PATH="$(pwd)/extension"
@@ -122,5 +122,5 @@ Done. Last step (30 seconds):
   2. Open any LinkedIn job: a Capture button appears next to Save.
      Click the extension icon to see your captured jobs.
 
-Daily digest: 05:30 UTC.  Check everything: ./scripts/verify.sh.  Remove everything: see "Tear it all down" in the README.
+Check everything: ./scripts/verify.sh.  Remove everything: see "Tear it all down" in the README.
 DONE
