@@ -72,6 +72,17 @@
       <button id="cloud-connect">Test and connect</button>
       <button id="cloud-off" hidden>Disconnect</button>
       <div id="cloud-status" class="meta"></div>
+      <hr />
+      <strong>No cloud yet?</strong>
+      <ol class="meta">
+        <li>Create your cloud account and add a budget alert.</li>
+        <li>Pick it below and click the button. The command is copied and the cloud's terminal opens.</li>
+        <li>Paste it (Ctrl+V), press Enter and answer the questions.</li>
+        <li>Copy the URL and key it prints into the fields above.</li>
+      </ol>
+      <select id="setup-cloud"><option value="aws">AWS</option><option value="gcp">Google Cloud</option><option value="azure">Azure</option></select>
+      <button id="setup-go">Set up my cloud</button>
+      <textarea id="setup-cmd" rows="3" readonly style="width: 100%; box-sizing: border-box"></textarea>
     </div>
     <label><input type="checkbox" id="record" /> Record mode (auto-capture jobs I open)</label>
     <button id="capture" class="full" style="margin-top: 8px">Capture this job now</button>

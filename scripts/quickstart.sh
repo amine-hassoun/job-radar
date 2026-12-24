@@ -107,6 +107,11 @@ else
   echo "Not confirmed yet. Click the link when it arrives, or error alerts won't reach you."
 fi
 
+if [ -n "${QS_PASTE:-}" ]; then  # CloudShell: the extension runs on your own computer
+  printf '\n==> Done. In the extension, open the settings (gear), and under My cloud paste:\nURL: %s\nKey: %s\nThe key is private: do not share it.\n' "$URL" "$KEY"
+  exit 0
+fi
+
 EXT_PATH="$(pwd)/extension"
 if command -v wslpath >/dev/null 2>&1; then EXT_PATH="$(wslpath -w "$EXT_PATH")"; fi
 cat <<DONE

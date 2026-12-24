@@ -22,6 +22,19 @@ No servers, no LLM calls, no paid AWS services. Everything runs on the AWS Alway
 - [Limitations and roadmap](#limitations-and-roadmap)
 - [Responsible use](#responsible-use)
 
+## Quickest way: in your browser
+
+1. Create an [AWS account](https://aws.amazon.com) and add a budget alert. An alert only warns you: it does not stop spending.
+2. Open [AWS CloudShell](https://console.aws.amazon.com/cloudshell/home) and paste:
+
+   ```bash
+   git clone https://github.com/amine-hassoun/job-radar && cd job-radar && ./scripts/cloudshell.sh
+   ```
+
+3. Paste the URL and key it prints into the extension: **⚙**, then **My cloud**.
+
+CloudShell deletes its saved files after a long period without use, including the Terraform state needed to update or remove the setup from there.
+
 ## Quick start (5 minutes)
 
 Works on macOS, Linux and Windows through WSL. You need an AWS account (a personal or sandbox account where your user can create resources), the [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) logged in, [Terraform](https://developer.hashicorp.com/terraform/install) 1.6 or newer, and Chrome (or Edge, Brave...).

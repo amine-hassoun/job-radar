@@ -5,6 +5,7 @@ node_modules/
 .terraform/
 *.tfvars
 infra/build/
+infra/backend.tf.disabled
 gcp/build/
 extension/config.js
 __pycache__/
