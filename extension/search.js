@@ -26,7 +26,6 @@ function readForm() {
     levels: ticked('levels'),
     location: $('location').value.trim(),
     extra: $('extra').value.trim(),
-    skills: $('skills').value.split('\n').map((t) => t.trim()).filter(Boolean),
     hours: Math.max(1, Math.round(Number($('hours').value)) || DEFAULT_PREFS.hours),
   };
 }
@@ -36,7 +35,6 @@ function fillForm(p) {
   for (const name of ['workplace', 'levels']) {
     document.querySelectorAll(`input[name=${name}]`).forEach((c) => (c.checked = p[name].includes(c.value)));
   }
-  $('skills').value = p.skills.join('\n');
   $('location').value = p.location;
   $('extra').value = p.extra;
   $('hours').value = p.hours;

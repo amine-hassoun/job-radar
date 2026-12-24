@@ -34,7 +34,7 @@ resource "google_firestore_field" "ttl" {
   ttl_config {}
 }
 
-# ---- code: one zip for both functions, scoring shared with AWS ----
+# ---- code: one zip for both functions ----
 data "archive_file" "app" {
   type        = "zip"
   output_path = "${path.module}/build/app.zip"
@@ -42,8 +42,6 @@ data "archive_file" "app" {
     for_each = {
       "main.py"          = "${path.module}/function/main.py"
       "requirements.txt" = "${path.module}/function/requirements.txt"
-      "scoring.py"       = "${path.module}/../infra/lambda/src/scoring.py"
-      "profile.json"     = "${path.module}/../infra/lambda/src/profile.json"
     }
     content {
       filename = source.key

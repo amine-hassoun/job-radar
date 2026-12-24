@@ -1,4 +1,4 @@
-const JR_VERSION = '0.10.0';
+const JR_VERSION = '0.11.0';
 console.log(`[job-radar] content script loaded v${JR_VERSION}`, window.location.href);
 
 const SELECTORS = {
@@ -282,7 +282,7 @@ function setBtn(btn, state, detail) {
   btn.setAttribute('aria-label', LABELS[state]);
   btn.disabled = state === 'busy' || state === 'captured' || state === 'applied';
   btn.title =
-    state === 'captured' ? `Stored. Fit score ${detail ?? '?'}/100` :
+    state === 'captured' ? 'Stored' :
     state === 'applied' ? 'Deleted from storage after applying' :
     state === 'error' ? detail || 'Capture failed' : '';
 }
@@ -323,7 +323,7 @@ function makeBtn(anchor) {
     try {
       const res = await chrome.runtime.sendMessage({ type: 'JOB_RADAR_SEND', job: result.job });
       const done = res.status === 200 && (res.body.stored || res.body.duplicates);
-      if (done) setBtn(btn, 'captured', res.body.scores?.[0]);
+      if (done) setBtn(btn, 'captured');
       else setBtn(btn, 'error', res.status === 401 ? 'Server rejected the key (check config.js)' : `Failed (${res.status || res.error})`);
     } catch (err) {
       setBtn(btn, 'error', err.message);

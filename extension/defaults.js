@@ -10,8 +10,4 @@ const DEFAULT_PREFS = {
   location: '',
   extra: '',
   hours: 30,
-  skills: [
-    'Terraform', 'Kubernetes', 'AWS', 'Azure', 'Docker', 'CI/CD', 'GitHub Actions', 'Ansible',
-    'Prometheus', 'Grafana', 'Linux', 'Python', 'Bash',
-  ],
 };
