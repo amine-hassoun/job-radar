@@ -32,11 +32,11 @@ In the extension, open **✨ AI powered**, then **Setup**: enter your key, pick 
 
 ## Option 2: in your own cloud (for technical users)
 
-Keeps your jobs in your own cloud account instead of one browser. Set it up with your cloud's guide, then paste its URL and key into the extension under **⚙**.
+Keeps your jobs in your own cloud account instead of one browser. Set it up with your cloud's guide, then paste its URL and key into the extension under **⚙**. The **Set up my cloud** button there copies the command and opens the terminal for you.
 
 | Cloud | Cost | Setup |
 |---|---|---|
-| ⭐ **AWS (recommended)** | Free* | [guide](docs/aws.md) (needs the AWS CLI and Terraform) |
+| ⭐ **AWS (recommended)** | Free* | [guide](docs/aws.md) (runs in your browser) |
 | Google Cloud | Free* | [guide](docs/gcp.md) (runs in your browser) |
 | Azure | Nearly free: storage is billed, typically cents a month | [guide](docs/azure.md) (runs in your browser) |
 

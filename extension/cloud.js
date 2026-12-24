@@ -28,3 +28,20 @@ $('cloud-off').addEventListener('click', async () => {
 });
 
 showCloud();
+
+// ---- "Set up my cloud": the extension cannot run Terraform, so it hands the command to the cloud's own terminal ----
+const FETCH_CODE = 'git clone https://github.com/amine-hassoun/job-radar 2>/dev/null; cd job-radar && git pull -q && ';
+const SETUPS = {
+  aws: { url: 'https://console.aws.amazon.com/cloudshell/home', command: `${FETCH_CODE}./scripts/cloudshell.sh` },
+  gcp: { url: 'https://shell.cloud.google.com', command: `${FETCH_CODE}./gcp/deploy.sh` },
+  azure: { url: 'https://shell.azure.com', command: `${FETCH_CODE}./azure/deploy.sh` },
+};
+const showCommand = () => ($('setup-cmd').value = SETUPS[$('setup-cloud').value].command);
+
+$('setup-cloud').addEventListener('change', showCommand);
+$('setup-go').addEventListener('click', async () => {
+  const { url, command } = SETUPS[$('setup-cloud').value];
+  await navigator.clipboard.writeText(command); // copy first: opening the tab closes this popup
+  await chrome.tabs.create({ url });
+});
+showCommand();

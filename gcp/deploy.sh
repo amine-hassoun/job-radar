@@ -3,7 +3,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 PROJECT="$(gcloud config get-value project 2>/dev/null)"
-[ -n "$PROJECT" ] || { echo "Choose a project first: gcloud config set project YOUR_PROJECT_ID"; exit 1; }
+if [ -z "$PROJECT" ]; then
+  gcloud projects list
+  read -r -p "Type the PROJECT_ID to use: " PROJECT
+  gcloud config set project "$PROJECT"
+fi
 
 echo "==> Turning on the Google Cloud services"
 gcloud services enable cloudfunctions.googleapis.com run.googleapis.com cloudbuild.googleapis.com \
