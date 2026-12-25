@@ -12,7 +12,7 @@ function showTab(name) {
 function openSettings(id) {
   showTab('settings');
   $(id).open = true;
-  $(id).scrollIntoView();
+  window.scrollTo(0, 0); // same view as clicking there yourself: header and tabs stay visible
 }
 
 // filters only act on evaluated jobs; while one is set, unevaluated jobs are hidden
