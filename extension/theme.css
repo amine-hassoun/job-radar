@@ -20,7 +20,7 @@ input[type=checkbox] { accent-color: var(--mint); }
 label { display: flex; gap: 8px; align-items: center; }
 .field { display: block; margin-bottom: 12px; }
 .field input, .field select, .field textarea, textarea { display: block; width: 100%; margin-top: 4px; }
-.row, .checks, .tabs, #filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.row, .checks, .tabs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
 .row { justify-content: space-between; }
 .tabs button, .grow { flex: 1; }
 header { display: flex; align-items: center; gap: 10px; }
@@ -32,8 +32,40 @@ header img { width: 28px; height: 28px; }
 .job > div { flex: 1; }
 .job.leaving { opacity: 0; transform: translateX(24px); }
 .score { min-width: 30px; font-weight: 800; color: var(--mint); }
-#jobs, #ai-jobs { max-height: 260px; overflow: auto; }
+#jobs { display: flex; flex-direction: column; max-height: 270px; overflow: auto; }
 pre { white-space: pre-wrap; margin: 6px 0; font: inherit; color: var(--mute); }
 #f-fit { width: 90px; }
 @keyframes appear { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { *, *:hover { animation: none !important; transition: none !important; } }
+body { width: 400px; padding: 14px; }
+.job { display: block; flex-shrink: 0; }
+.job > label { align-items: flex-start; }
+.job > label > div { flex: 1; }
+.ai { margin: 6px 0 0 26px; }
+.ai button { margin: 6px 6px 0 0; }
+.full { width: 100%; }
+/* underline tabs, so they never look like action buttons */
+.tabs { gap: 0; border-bottom: 1px solid var(--line); }
+.tabs button, .tabs .active { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; box-shadow: none; color: var(--mute); }
+.tabs .active { border-bottom-color: var(--mint); color: var(--ink); }
+/* action tiles: square corners, icon and a line saying what happens */
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.tile { display: flex; gap: 10px; align-items: center; text-align: left; padding: 10px; border-radius: 10px; }
+.tile svg { width: 22px; height: 22px; flex: none; fill: none; stroke: var(--mint); stroke-width: 2.5; stroke-linecap: round; }
+.tile b, .tile small { display: block; font-size: 12px; }
+.tile small { font-weight: 400; font-size: 10px; color: var(--mute); }
+.orange, #ai-toggle.on { background: linear-gradient(90deg, #ff7a2f, #ffc24b, #ff5e2b, #ff7a2f); background-size: 300% 100%; border-color: #ff9a3d; color: #2a1000; }
+#ai-toggle.on { animation: flow 3s linear infinite; box-shadow: 0 0 16px rgba(255, 140, 50, .6); }
+.orange:hover, #ai-toggle:hover { border-color: #ffc24b; box-shadow: 0 0 16px rgba(255, 140, 50, .5); }
+@keyframes flow { to { background-position: -300% 0; } }
+details { background: var(--surface); border-radius: 14px; padding: 10px 14px; margin-bottom: 8px; }
+summary { cursor: pointer; font-weight: 800; }
+details[open] summary { margin-bottom: 10px; }
+details input, details select, details textarea, details button { background-color: var(--bg); }
+@media (prefers-reduced-motion: reduce) { #ai-toggle.on { animation: none; } }
+/* Chrome caps a popup at 600px: keep the bottom buttons in view */
+#filters { padding: 6px 12px; margin: 8px 0 0; }
+#filters[open] summary { margin-bottom: 0; }
+#filters select, #filters input:not([type=checkbox]) { padding: 4px 8px; }
+#jobs { max-height: 230px; }
+#filters:not([hidden]) ~ #jobs { max-height: 175px; }

@@ -28,7 +28,7 @@ Done. Your jobs are saved in your browser only. Removing the extension deletes t
 
 Bring your own API key (Anthropic, OpenAI, Google Gemini or any OpenAI-compatible service) to rate jobs against your CV, filter them by language, level and work mode, and write a cover letter per job. Your AI provider charges for this use; it is not part of the free options.
 
-In the extension, open **✨ AI powered**, then **Setup**: enter your key, pick a model and add your CV.
+In the extension, click **✨ AI powered**. The first time, it opens the AI settings: enter your key, pick a model and add your CV, then click it again to switch AI on.
 
 ## Option 2: in your own cloud (for technical users)
 

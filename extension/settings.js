@@ -1,5 +1,4 @@
-// The settings page: search, AI, cloud and stored data.
-const $ = (id) => document.getElementById(id);
+// The Settings tab: search, AI, cloud and stored data. Reuses popup.js's $(id).
 
 // ---- search ----
 const ticked = (name) => [...document.querySelectorAll(`input[name=${name}]:checked`)].map((c) => c.value);
@@ -37,8 +36,7 @@ $('settings').addEventListener('input', () => {
 // ---- AI ----
 const AI_FIELDS = { provider: 'ai-provider', key: 'ai-key', model: 'ai-model', baseUrl: 'ai-base' };
 const aiConfigForm = () => Object.fromEntries(Object.entries(AI_FIELDS).map(([k, id]) => [k, $(id).value.trim()]));
-const aiSend = (message) => chrome.runtime.sendMessage({ type: 'JOB_RADAR_AI', ...message });
-const aiStatus = (text) => ($('ai-status').textContent = text);
+const connStatus = (text) => ($('ai-conn-status').textContent = text);
 // ---- setup: saved on every edit, because a popup can close at any moment ----
 const saveConfig = () => {
   $('ai-base-field').hidden = $('ai-provider').value !== 'compatible';
@@ -54,14 +52,14 @@ $('ai-connect').addEventListener('click', async () => {
   try {
     if (config.provider === 'compatible') {
       const url = new URL(config.baseUrl); // must be the first await-free step: the permission prompt needs the click
-      if (!(await chrome.permissions.request({ origins: [`${url.protocol}//${url.hostname}/*`] }))) return aiStatus('❌ Permission refused');
+      if (!(await chrome.permissions.request({ origins: [`${url.protocol}//${url.hostname}/*`] }))) return connStatus('❌ Permission refused');
     }
     const res = await aiSend({ op: 'models', config });
-    if (res.error) return aiStatus(`❌ ${res.error}`);
+    if (res.error) return connStatus(`❌ ${res.error}`);
     $('ai-model-list').replaceChildren(...res.models.map((m) => new Option(m)));
-    aiStatus(`✅ Connected. Pick one of ${res.models.length} models in the Model box.`);
+    connStatus(`✅ Connected. Pick one of ${res.models.length} models in the Model box.`);
   } catch (err) {
-    aiStatus(`❌ ${err.message}`);
+    connStatus(`❌ ${err.message}`);
   }
 });
 
@@ -69,18 +67,18 @@ $('ai-file').addEventListener('change', async () => {
   const file = $('ai-file').files[0];
   if (!file) return;
   if (file.name.toLowerCase().endsWith('.pdf')) {
-    aiStatus('Reading your CV…');
+    connStatus('Reading your CV…');
     const pdf = await new Promise((done) => {
       const reader = new FileReader();
       reader.onload = () => done(reader.result.split(',')[1]);
       reader.readAsDataURL(file);
     });
     const res = await aiSend({ op: 'cv', pdf });
-    if (res.error) return aiStatus(`❌ ${res.error}`);
+    if (res.error) return connStatus(`❌ ${res.error}`);
     $('ai-cv').value = res.cv;
   } else $('ai-cv').value = await file.text();
   await saveProfile();
-  aiStatus('✅ CV saved. Check the text below.');
+  connStatus('✅ CV saved. Check the text below.');
 });
 
 chrome.storage.local.get(['aiConfig', 'aiProfile']).then(({ aiConfig = {}, aiProfile = {} }) => {

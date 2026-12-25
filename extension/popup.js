@@ -50,7 +50,8 @@ $('capture').addEventListener('click', async () => {
 });
 
 // ---- list of captured jobs ----
-const checkedIds = () => [...document.querySelectorAll('#jobs input[type=checkbox]:checked')].map((c) => c.value);
+const visibleBoxes = () => [...document.querySelectorAll('#jobs .job:not([hidden]) input[type=checkbox]')];
+const checkedIds = () => visibleBoxes().filter((c) => c.checked).map((c) => c.value);
 
 function render(jobs, more = false) {
   listed = jobs;
@@ -66,8 +67,10 @@ function render(jobs, more = false) {
     return;
   }
   for (const job of jobs) {
-    const row = document.createElement('label');
+    const row = document.createElement('div'); // AI details are added under the label by ai-ui.js
     row.className = 'job';
+    row.dataset.id = job.jobId;
+    const head = document.createElement('label');
 
     const check = document.createElement('input');
     check.type = 'checkbox';
@@ -84,9 +87,11 @@ function render(jobs, more = false) {
     meta.textContent = job.location || '';
     text.append(title, meta);
 
-    row.append(check, text);
+    head.append(check, text);
+    row.append(head);
     box.appendChild(row);
   }
+  if (typeof decorateJobs === 'function') decorateJobs();
 }
 
 async function loadList() {
@@ -101,7 +106,7 @@ async function loadList() {
 }
 
 $('all').addEventListener('change', () => {
-  document.querySelectorAll('#jobs input[type=checkbox]').forEach((c) => (c.checked = $('all').checked));
+  visibleBoxes().forEach((c) => (c.checked = $('all').checked));
 });
 
 // ---- copy job list ----
@@ -121,7 +126,7 @@ function toPrompt(jobs) {
 }
 
 $('copy').addEventListener('click', async () => {
-  const ids = checkedIds().length ? checkedIds() : listed.map((j) => j.jobId);
+  const ids = checkedIds().length ? checkedIds() : visibleBoxes().map((c) => c.value);
   if (!ids.length) return note('Nothing to copy.');
   note(`Fetching ${ids.length} description(s)…`);
   const jobs = [];
