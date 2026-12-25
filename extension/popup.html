@@ -31,8 +31,8 @@
   <div id="stats"></div>
 </div>
 <div id="tab-settings" hidden>
-<details id="search-settings"><summary>Search</summary>
-<div id="settings"><label class="field">Job titles (one per line)<textarea id="titles" rows="6"></textarea></label>
+<details id="search-settings" name="settings"><summary>Search</summary>
+<div id="settings"><label class="field">Job titles (one per line)<textarea id="titles" rows="4"></textarea></label>
       <div class="checks">
         <label><input type="checkbox" name="workplace" value="Remote" /> Remote</label>
         <label><input type="checkbox" name="workplace" value="Hybrid" /> Hybrid</label>
@@ -44,33 +44,32 @@
         <label><input type="checkbox" name="levels" value="Mid-level" /> Mid-level</label>
         <label><input type="checkbox" name="levels" value="Senior" /> Senior</label>
       </div>
-      <label class="field">Location (optional)<input id="location" placeholder="France" /></label>
-      <label class="field">Posted in the past (hours)<input id="hours" type="number" min="1" /></label>
-      <label class="field">Extra words (optional)<input id="extra" placeholder="with visa sponsorship" /></label>
+      <div class="three"><label class="field">Location<input id="location" placeholder="France" /></label>
+      <label class="field">Max hours<input id="hours" type="number" min="1" /></label>
+      <label class="field">Extra words<input id="extra" placeholder="visa" /></label></div>
       <div id="preview"></div></div>
 </details>
-<details id="ai-settings"><summary>AI</summary>
-<label class="field">Provider<select id="ai-provider"><option value="anthropic">Anthropic (Claude)</option><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option><option value="compatible">Other (OpenAI-compatible)</option></select></label>
+<details id="ai-settings" name="settings"><summary>AI</summary>
+<div class="two"><label class="field">Provider<select id="ai-provider"><option value="anthropic">Anthropic (Claude)</option><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option><option value="compatible">Other (OpenAI-compatible)</option></select></label>
         <label class="field" id="ai-base-field" hidden>Base URL<input id="ai-base" placeholder="https://openrouter.ai/api/v1" /></label>
-        <label class="field">API key<input id="ai-key" type="password" autocomplete="off" /></label>
-        <button id="ai-connect">Connect and list models</button>
-        <label class="field">Model<input id="ai-model" list="ai-model-list" /><datalist id="ai-model-list"></datalist></label>
+        <label class="field">API key<input id="ai-key" type="password" autocomplete="off" /></label></div>
+        <div class="two bottom"><button id="ai-connect">List models</button>
+        <label class="field">Model<input id="ai-model" list="ai-model-list" /><datalist id="ai-model-list"></datalist></label></div>
         <label class="field">My CV (PDF or text file)<input id="ai-file" type="file" accept=".pdf,.txt,.md" /></label>
-        <textarea id="ai-cv" rows="5" placeholder="…or paste your CV here"></textarea>
-        <label class="field">My dealbreakers and notes<textarea id="ai-notes" rows="3" placeholder="No on-call. I need remote. Friendly tone in letters."></textarea></label>
-        <div class="meta">Your key and CV are stored in this browser. CV and job text are sent to your provider, which bills you.</div>
+        <textarea id="ai-cv" rows="2" placeholder="…or paste your CV here"></textarea>
+        <label class="field">My dealbreakers and notes<textarea id="ai-notes" rows="1" placeholder="No on-call. I need remote. Friendly tone in letters."></textarea></label>
+        <div class="meta">Stored here. CV and job text go to your provider, which bills you.</div>
 <div id="ai-conn-status" class="meta"></div>
 </details>
-<details id="cloud-settings"><summary>Cloud</summary>
+<details id="cloud-settings" name="settings"><summary>Cloud</summary>
 <strong>My cloud (optional)</strong>
       <div class="meta">Leave empty to keep jobs in this browser. Saved jobs are not copied across.</div>
-      <label class="field">URL<input id="cloud-url" placeholder="https://…" /></label>
-      <label class="field">Key<input id="cloud-key" type="password" autocomplete="off" /></label>
+      <div class="two"><label class="field">URL<input id="cloud-url" placeholder="https://…" /></label>
+      <label class="field">Key<input id="cloud-key" type="password" autocomplete="off" /></label></div>
       <button id="cloud-connect">Test and connect</button>
       <button id="cloud-off" hidden>Disconnect</button>
       <div id="cloud-status" class="meta"></div>
-      <hr />
-      <strong>No cloud yet?</strong>
+      <details id="setup-guide"><summary>No cloud yet?</summary>
       <ol class="meta">
         <li>Create your cloud account and add a budget alert.</li>
         <li>Pick it below and click the button. The command is copied and the cloud's terminal opens.</li>
@@ -81,7 +80,8 @@
       <button id="setup-go">Set up my cloud</button>
       <textarea id="setup-cmd" rows="3" readonly></textarea>
 </details>
-<details id="data-settings"><summary>Data</summary>
+</details>
+<details id="data-settings" name="settings"><summary>Data</summary>
 <p id="data-summary" class="meta"></p>
 <button id="erase" class="danger">Erase data in this browser</button>
 <div class="meta">Removes saved jobs, keys, your CV and settings from this browser. Jobs in your cloud are not touched.</div>

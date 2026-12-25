@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Job Radar",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Capture the LinkedIn job postings I'm viewing, to keep them in one list.",
   "action": {
     "default_popup": "popup.html"
