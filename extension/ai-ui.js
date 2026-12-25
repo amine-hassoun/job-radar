@@ -1,23 +1,18 @@
-// The "AI powered" tab. Loaded after popup.js, whose $(id) and api() helpers it reuses.
-let aiJobs = [];
-
+// "AI powered" is a switch: when on, the job list gains fit scores, filters and cover letters.
 const aiSend = (message) => chrome.runtime.sendMessage({ type: 'JOB_RADAR_AI', ...message });
 const aiStatus = (text) => ($('ai-status').textContent = text);
 const el = (tag, text = '', className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
 
 function showTab(name) {
-  for (const tab of ['jobs', 'ai']) {
+  for (const tab of ['jobs', 'settings']) {
     $(`tab-${tab}`).hidden = tab !== name;
     $(`show-${tab}`).classList.toggle('active', tab === name);
   }
-  if (name === 'ai') loadAiJobs();
 }
-
-async function loadAiJobs() {
-  const res = await api({ action: 'list' });
-  if (res.status !== 200) return aiStatus(`❌ Could not load jobs (${res.status || res.error})`);
-  aiJobs = res.body.jobs;
-  await paintAi();
+function openSettings(id) {
+  showTab('settings');
+  $(id).open = true;
+  $(id).scrollIntoView();
 }
 
 // filters only act on evaluated jobs; while one is set, unevaluated jobs are hidden
@@ -29,40 +24,44 @@ function passes(e) {
     (!mode || e.workMode === mode) && e.fit >= min && !(hide && (e.dealbreaker || e.restriction));
 }
 
-async function paintAi() {
-  const { aiResults = {} } = await chrome.storage.local.get('aiResults');
+function aiBlock(id, { eval: e, letter }) {
+  const block = el('div', '', 'ai');
+  if (e) {
+    block.append(el('span', `Fit ${e.fit}`, 'score'), el('div', e.verdict), el('div', [e.language, e.seniority, e.workMode, e.salary].filter(Boolean).join(' · '), 'meta'));
+    if (e.gaps?.length) block.append(el('div', `Gaps: ${e.gaps.join('; ')}`, 'meta'));
+    const warning = [e.dealbreaker, e.restriction].filter(Boolean).join(' · ');
+    if (warning) block.append(el('div', `⚠ ${warning}`, 'meta flag'));
+  }
+  const write = el('button', letter ? 'Rewrite cover letter' : 'Cover letter');
+  write.addEventListener('click', () => runFromUi('letter', [id], 'Writing the letter…'));
+  block.append(write);
+  if (letter) {
+    const box = Object.assign(el('textarea'), { value: letter, rows: 6 });
+    const copy = el('button', 'Copy letter');
+    copy.addEventListener('click', () => navigator.clipboard.writeText(box.value));
+    block.append(box, copy);
+  }
+  return block;
+}
+
+async function decorateJobs() {
+  const { aiResults = {}, aiOn } = await chrome.storage.local.get(['aiResults', 'aiOn']);
+  $('ai-toggle').classList.toggle('on', !!aiOn);
+  $('ai-toggle').setAttribute('aria-pressed', String(!!aiOn));
+  $('ai-evaluate').hidden = !aiOn;
+  $('filters').hidden = !aiOn;
   const chosen = $('f-language').value;
   const languages = [...new Set(Object.values(aiResults).map((r) => r.eval?.language).filter(Boolean))].sort();
   $('f-language').replaceChildren(new Option('Any language', ''), ...languages.map((l) => new Option(l)));
   $('f-language').value = chosen;
-
-  const shown = aiJobs.filter((j) => passes(aiResults[j.jobId]?.eval))
-    .sort((a, b) => (aiResults[b.jobId]?.eval?.fit ?? -1) - (aiResults[a.jobId]?.eval?.fit ?? -1));
   // textContent only: job text and AI answers must never be parsed as HTML
-  $('ai-jobs').replaceChildren(...shown.map((job) => {
-    const { eval: e, letter } = aiResults[job.jobId] || {};
-    const title = Object.assign(el('a', `${job.title} — ${job.company}`), { href: job.url, target: '_blank', rel: 'noreferrer' });
-    const body = el('div');
-    body.append(title);
-    if (e) {
-      body.append(el('div', e.verdict, 'meta'), el('div', [e.language, e.seniority, e.workMode, e.salary].filter(Boolean).join(' · '), 'meta'));
-      if (e.gaps?.length) body.append(el('div', `Gaps: ${e.gaps.join('; ')}`, 'meta'));
-      const warning = [e.dealbreaker, e.restriction].filter(Boolean).join(' · ');
-      if (warning) body.append(el('div', `⚠ ${warning}`, 'meta flag'));
-    }
-    const write = el('button', letter ? 'Rewrite cover letter' : 'Cover letter');
-    write.addEventListener('click', () => runFromUi('letter', [job.jobId], 'Writing the letter…'));
-    body.append(write);
-    if (letter) {
-      const box = Object.assign(el('textarea'), { value: letter, rows: 8 });
-      const copy = el('button', 'Copy letter');
-      copy.addEventListener('click', () => navigator.clipboard.writeText(box.value));
-      body.append(box, copy);
-    }
-    const row = el('div', '', 'job');
-    row.append(el('span', e ? String(e.fit) : '–', 'score'), body);
-    return row;
-  }));
+  for (const row of document.querySelectorAll('#jobs .job')) {
+    const result = aiResults[row.dataset.id] || {};
+    row.querySelector('.ai')?.remove();
+    row.hidden = !!aiOn && !passes(result.eval);
+    row.style.order = aiOn ? String(-(result.eval?.fit ?? -1)) : '0'; // best fit first
+    if (aiOn) row.append(aiBlock(row.dataset.id, result));
+  }
 }
 
 async function runFromUi(op, ids, message) {
@@ -72,18 +71,24 @@ async function runFromUi(op, ids, message) {
 }
 
 $('show-jobs').addEventListener('click', () => showTab('jobs'));
-$('show-ai').addEventListener('click', () => showTab('ai'));
-document.querySelectorAll('#filters select, #filters input').forEach((c) => c.addEventListener('change', paintAi));
-chrome.storage.onChanged.addListener((changes) => changes.aiResults && paintAi()); // results appear one by one
+$('show-settings').addEventListener('click', () => showTab('settings'));
+document.querySelectorAll('#filters select, #filters input').forEach((c) => c.addEventListener('change', decorateJobs));
+chrome.storage.onChanged.addListener((changes) => changes.aiResults && decorateJobs()); // results appear one by one
+
+$('ai-toggle').addEventListener('click', async () => {
+  const { aiConfig: c, aiOn } = await chrome.storage.local.get(['aiConfig', 'aiOn']);
+  const ready = c?.model && (c.key || c.provider === 'compatible'); // local models need no key
+  if (!aiOn && !ready) return openSettings('ai-settings');
+  await chrome.storage.local.set({ aiOn: !aiOn });
+  showTab('jobs');
+  decorateJobs();
+});
 
 $('ai-evaluate').addEventListener('click', async () => {
   const { aiResults = {} } = await chrome.storage.local.get('aiResults');
-  const todo = aiJobs.map((j) => j.jobId).filter((id) => !aiResults[id]?.eval);
+  const checked = checkedIds();
+  const todo = checked.length ? checked : visibleBoxes().map((c) => c.value).filter((id) => !aiResults[id]?.eval);
   if (!todo.length) return aiStatus('Every job is already evaluated.');
   await runFromUi('evaluate', todo, `Evaluating ${todo.length} job(s)… you can close this window.`);
 });
-
-$('ai-open').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('settings.html#ai-settings') }));
-chrome.storage.local.get(['aiConfig', 'aiProfile']).then(({ aiConfig, aiProfile }) => {
-  $('ai-hint').hidden = !!(aiConfig?.model && aiProfile?.cv);
-});
+decorateJobs();
