@@ -1,4 +1,4 @@
-const JR_VERSION = '0.16.0';
+const JR_VERSION = '0.17.0';
 console.log(`[job-radar] content script loaded v${JR_VERSION}`, window.location.href);
 
 const SELECTORS = {
@@ -247,6 +247,14 @@ function makeHost(btn) {
   return host;
 }
 
+// Is a LinkedIn button or link already showing in the space we want? (our own overlay is ignored)
+function isTaken(left, width, y) {
+  return [left + 4, left + width / 2, left + width - 4].some((x) => {
+    const top = document.elementsFromPoint(x, y).find((el) => !el.closest(`#${HOST_ID}`));
+    return !!top?.closest('button, a[href]');
+  });
+}
+
 function positionHost(host, anchor) {
   const btn = host.querySelector('button');
   if (!btn) return;
@@ -266,14 +274,12 @@ function positionHost(host, anchor) {
     host.style.display = 'none';
     return;
   }
-  Object.assign(host.style, {
-    display: 'flex',
-    left: `${Math.round(r.right + 8)}px`,
-    top: `${Math.round(r.top)}px`,
-    right: 'auto',
-    bottom: 'auto',
-  });
   btn.style.height = `${Math.round(r.height)}px`; // same height as LinkedIn's pill
+  host.style.display = 'flex'; // shown before measuring its width
+  const width = btn.offsetWidth;
+  // Right of Save normally. In the bar that appears on scroll, Apply sits there, so go left of Save.
+  const left = isTaken(r.right + 8, width, r.top + r.height / 2) ? r.left - width - 8 : r.right + 8;
+  Object.assign(host.style, { left: `${Math.round(left)}px`, top: `${Math.round(r.top)}px`, right: 'auto', bottom: 'auto' });
 }
 
 function setBtn(btn, state, detail) {
